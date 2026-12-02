@@ -1,0 +1,9 @@
+# Cloudflare Pages redirects (ignored by GitHub Pages).
+# Short links keep the QR code sparse and easy to scan from a distance.
+#
+# Format:  /short   /?c=CHANNEL_KEY   302
+#
+# Find the CHANNEL_KEY in the player: open a channel, the URL will show ?c=…
+# Example:
+# /abc    /?c=ABCNews.au       302
+# /sbs    /?c=SBS.au           302

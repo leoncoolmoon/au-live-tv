@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "adsense": null,
+
+  "campaigns": [
+    {
+      "id": "esim-1",
+      "slot": ["stall", "bottom"],
+      "title": "Wi-Fi won't stream?",
+      "text": "A$2.80/GB · installs in 2 min, no shop, no queue.",
+      "url": "https://REPLACE-WITH-YOUR-AFFILIATE-LINK",
+      "terms": "Ad · affiliate link",
+      "img": "esim-example.svg"
+    }
+  ]
+}

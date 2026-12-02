@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AU Live TV — free-to-air on your phone</title>
+<meta name="description" content="Watch Australian free-to-air TV on your phone. No app, no sign-up, no account. Scan the code, tap once, watch.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#f8fafc;--fg:#0f172a;--card:#fff;--line:#e2e8f0;--acc:#0ea5e9;--warn:#f59e0b}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#f1f5f9;--card:#1e293b;--line:#334155}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:960px;margin:auto;padding:12px}
+h1{font-size:1.15rem;margin:.2rem 0 .1rem}
+.lede{margin:0 0 8px;font-size:.85rem;opacity:.7}
+.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{min-height:44px}.tabs .on{background:var(--acc);color:#fff;border-color:var(--acc)}
+
+/* ---------- player ---------- */
+.stage{position:relative}
+video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:block}
+#ov{position:absolute;inset:0;background:rgba(0,0,0,.62);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none}
+#ov[hidden]{display:none}
+.spin{width:30px;height:30px;border:3px solid #fff5;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+#unmute{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:3;border:0;border-radius:999px;
+  background:#fff;color:#0f172a;font-weight:700;font-size:1rem;padding:14px 22px;box-shadow:0 4px 20px #0006;min-height:52px}
+#unmute[hidden]{display:none}
+#bigplay{position:absolute;inset:0;margin:auto;width:96px;height:96px;border-radius:50%;border:0;z-index:4;
+  background:#ffffffe6;color:#0f172a;font-size:2rem;box-shadow:0 6px 30px #0007}
+#bigplay[hidden]{display:none}
+
+/* ---------- ads ---------- */
+.ad{pointer-events:auto;display:flex;gap:10px;align-items:center;max-width:92%;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none;font-size:.9rem;text-align:left}
+.ad.stall{flex-direction:column;align-items:stretch;text-align:center}.ad.stall button{pointer-events:auto;min-height:44px}
+.ad img{width:64px;height:44px;object-fit:cover;border-radius:6px;flex:none}
+.ad small{background:var(--warn);color:#000;border-radius:4px;padding:0 6px;font-weight:700;margin-right:6px}
+.ad b{color:var(--acc)}
+.slot{margin:10px 0 4px}
+.slotCard{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
+.slotCard img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none}
+.slotCard div{min-width:0}
+.slotCard b{display:block;color:var(--acc);font-size:.95rem}
+.slotCard span{display:block;font-size:.82rem;opacity:.75}
+.slotCard em{display:block;font-size:.7rem;opacity:.55;margin-top:2px;font-style:normal}
+.slotHint{font-size:.68rem;opacity:.5;margin:6px 0 0}
+
+/* ---------- chrome ---------- */
+#now,#rnow{margin:.5rem 0 .2rem;font-weight:600;font-size:.95rem}
+.err{color:#dc2626;min-height:1.4em;font-size:.85rem}
+input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+button{cursor:pointer;min-height:44px}
+#bar{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}#bar input{flex:1;min-width:140px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:0;list-style:none}
+.grid li{padding:14px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:52px;display:flex;flex-direction:column;justify-content:center}
+.grid li.on{border-color:var(--acc);outline:2px solid var(--acc)}
+.grid small{display:block;opacity:.65;font-size:.75rem}
+audio{width:100%}
+.tvwrap{display:flex;gap:12px;align-items:flex-start}
+#drawer{width:300px;flex:none;position:sticky;top:8px;max-height:calc(100dvh - 24px);display:flex;flex-direction:column;min-height:0}
+#list,#rlist{grid-template-columns:1fr;overflow-y:auto;overscroll-behavior:contain;min-height:0;margin:0}
+#list{flex:1}#rlist{max-height:60dvh}
+.player{flex:1;min-width:0;position:sticky;top:8px}
+#menu,#scrim{display:none}
+@media (max-width:800px){
+  .tvwrap{display:block}
+  #drawer{position:fixed;z-index:20;top:0;left:0;bottom:0;max-height:none;width:min(86vw,330px);
+    padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);
+    background:var(--bg);box-shadow:4px 0 20px #0005;transform:translateX(-105%);transition:transform .25s}
+  #drawer.open{transform:none}
+  #scrim{display:block;position:fixed;inset:0;z-index:19;background:#0007;opacity:0;pointer-events:none;transition:opacity .25s}
+  #scrim.on{opacity:1;pointer-events:auto}
+  #menu{display:inline-block;margin-bottom:8px}
+  .player{top:env(safe-area-inset-top);z-index:5;background:var(--bg);padding-bottom:4px}
+}
+details.guide{margin:18px 0 0;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+details.guide summary{cursor:pointer;font-weight:600;min-height:32px}
+details.guide h3{font-size:.95rem;margin:14px 0 4px}
+details.guide p,details.guide li{font-size:.88rem;line-height:1.6;opacity:.85}
+details.guide ul{padding-left:18px}
+footer{font-size:.78rem;opacity:.7;margin:22px 0 8px;line-height:1.6}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<h1>📺 AU Live TV</h1>
+<p class="lede">Free-to-air TV on your phone. No app, no sign-up.</p>
+<div class="tabs"><button data-t="tv" class="on">TV</button><button data-t="radio">Radio</button></div>
+
+<section id="tv" class="tvwrap">
+  <aside id="drawer">
+    <div id="bar">
+      <input id="q" placeholder="Search channels" autocomplete="off" enterkeyhint="search">
+      <button id="add">+ Playlist</button>
+      <button id="inst" hidden>Install</button>
+    </div>
+    <ul id="list" class="grid"></ul>
+  </aside>
+  <div id="scrim"></div>
+  <div class="player">
+    <button id="menu">☰ Channels</button>
+    <div class="stage">
+      <video id="v" controls playsinline webkit-playsinline muted preload="none"></video>
+      <div id="ov" hidden><div class="spin"></div><div id="adbox"></div></div>
+      <button id="unmute" hidden>🔊 Tap for sound</button>
+      <button id="bigplay" hidden>▶</button>
+    </div>
+    <div id="now">Starting…</div>
+    <div id="err" class="err"></div>
+    <div id="slotBottom" class="slot" hidden></div>
+  </div>
+</section>
+
+<section id="radio" hidden>
+  <div id="rnow">Select a station</div>
+  <audio id="a" controls></audio>
+  <div id="rerr" class="err"></div>
+  <ul id="rlist" class="grid"></ul>
+  <p style="font-size:.85rem;opacity:.8">Radio streams directly from each station's own server. Please support them.</p>
+</section>
+
+<details class="guide">
+<summary>Help — why a channel won't play, and how this works</summary>
+
+<h3>Tap once, then turn the sound on</h3>
+<p>Phones block video from starting with sound, so the player starts muted and shows a “Tap for sound” button. That is one tap, not a bug. If the picture does not start at all, press the big play button in the middle of the screen.</p>
+
+<h3>Why a channel sometimes does not play</h3>
+<ul>
+<li><b>Geo-blocking.</b> Most Australian broadcasters only serve Australian IP addresses. Outside Australia the stream will refuse to load, and that is the broadcaster's decision, not something this site can change.</li>
+<li><b>The stream moved.</b> Broadcasters change stream addresses without notice. Lists are refreshed from the community sources below, but a stale entry can persist for a while.</li>
+<li><b>DRM or a login wall.</b> Some services only play inside their own app. Those channels are listed but will not open here.</li>
+<li><b>Slow network.</b> The player starts at the lowest quality and climbs. On a weak Wi-Fi signal the picture may stay low-resolution — that is deliberate, so it starts at all.</li>
+</ul>
+
+<h3>Adding your own playlist</h3>
+<p>Press <b>+ Playlist</b> and paste an <code>https://</code> link to an M3U or M3U8 playlist that you are allowed to use. It is stored in this browser only and is never uploaded anywhere. Press the same button with an empty field to remove it. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
+
+<h3>Where the channel list comes from</h3>
+<p>The built-in list is fetched at runtime from public community projects (iptv-org and Free-TV/IPTV), which index streams that broadcasters publish openly. This site hosts no video, runs no server, and stores no accounts. Every stream is played directly from the broadcaster's own servers to your device.</p>
+
+<h3>Data use</h3>
+<p>Standard-definition streaming uses roughly 0.3–0.7 GB per hour, high definition 1.5–3 GB per hour. On mobile data, watch the quality indicator — and if you are on Wi-Fi that throttles video, switching to mobile data usually fixes it.</p>
+
+<h3>Privacy</h3>
+<p>No account, no analytics, no tracking pixels. Your playlist and last channel stay in this browser's local storage. If advertising is enabled, the ad partner may set its own cookies — see the privacy page for details.</p>
+</details>
+
+<footer>
+Plays only streams that are lawfully available to you. This site hosts no content and is not affiliated with any broadcaster.
+Ads are labelled “Ad” and appear only while a channel is loading or buffering, never during playback. Some links are affiliate links and we may earn a commission at no extra cost to you.
+<a href="privacy.html">Privacy</a> · <a href="qr.html">Poster codes</a>
+</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+/* ============================================================
+   CONFIG — edit this block only
+   ============================================================ */
+const CFG = {
+  defaultKey: null,          // e.g. 'ABCNews.au' — null = auto-pick (ABC, then first)
+  autoplay: true,            // start playing as soon as the page opens
+  sources: [                 // tried in order, first success wins
+    'https://iptv-org.github.io/iptv/countries/au.m3u',
+    'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8'
+  ],
+  listTTL: 6 * 3600 * 1000,  // keep the fetched list for 6h (fast re-scan)
+  adDelay: 700,              // ms of buffering before an overlay ad may show
+  adGap: 45000,              // min ms between overlay ads
+  adsense: null              // {client:'ca-pub-…', slot:'1234567890'} once approved
+};
+
+/* ============================================================ */
+const $ = id => document.getElementById(id);
+const v = $('v'), au = $('a');
+let chans = [], cur = null, curLi = null, hls = null, pendingKey = null, played = false;
+
+const store = {
+  get(k){ try { return localStorage.getItem(k) } catch { return null } },
+  set(k,x){ try { localStorage.setItem(k,x) } catch {} },
+  del(k){ try { localStorage.removeItem(k) } catch {} }
+};
+const slug = s => String(s||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('tv').hidden = b.dataset.t !== 'tv';
+  $('radio').hidden = b.dataset.t !== 'radio';
+  if (b.dataset.t === 'radio') { v.pause(); }
+});
+
+/* ============================================================
+   ADS
+   ============================================================ */
+const AD = { list: [], i: 0, last: 0, shown: false };
+
+async function loadAds(){
+  let data;
+  try { data = await (await fetch('ads.json', {cache:'no-store'})).json() } catch { return }
+  AD.list = Array.isArray(data) ? data : (data.campaigns || []);
+  if (!Array.isArray(data) && data.adsense) CFG.adsense = data.adsense;
+  precacheAds();
+}
+
+function precacheAds(){
+  const c = navigator.connection || {};
+  if (c.saveData || c.type === 'cellular' || (c.effectiveType && c.effectiveType !== '4g') || !window.caches) return;
+  (window.requestIdleCallback || setTimeout)(async () => {
+    try {
+      const ch = await caches.open('ads-v1');
+      for (const a of AD.list) if (a.img && a.slot && a.slot.includes('overlay') && !(await ch.match(a.img))) await ch.add(a.img);
+    } catch {}
+  });
+}
+
+const bySlot = s => AD.list.filter(a => !a.slot || a.slot.includes(s));
+
+function adCard(a, cls){
+  const el = document.createElement('a');
+  el.className = 'ad ' + (cls || '');
+  el.href = a.url; el.target = '_blank'; el.rel = 'sponsored noopener noreferrer';
+  if (a.img) { const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.src = a.img; el.append(im); }
+  const d = document.createElement('div'), s = document.createElement('small'), b = document.createElement('b');
+  s.textContent = 'Ad'; b.textContent = a.title || '';
+  d.append(s, b, document.createElement('br'), document.createTextNode((a.text || '') + (a.terms ? ' — ' + a.terms : '')));
+  el.append(d);
+  return el;
+}
+
+async function showOverlayAd(){
+  const pool = bySlot('overlay');
+  if (!pool.length || Date.now() - AD.last < CFG.adGap) return;
+  const a = pool[AD.i++ % pool.length];
+  if (!ovOn) return;
+  AD.last = Date.now();
+  $('adbox').replaceChildren(adCard(a));
+}
+
+function mountSlot(name, node){
+  const host = $('slotBottom');
+  if (!host) return;
+  host.replaceChildren(node);
+  host.hidden = false;
+}
+
+function renderBottomSlot(){
+  if (AD.shown) return;
+  const a = bySlot('bottom')[0];
+  if (!a) return;
+  AD.shown = true;
+  const el = document.createElement('a');
+  el.className = 'slotCard';
+  el.href = a.url; el.target = '_blank'; el.rel = 'sponsored noopener noreferrer';
+  if (a.img) { const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.src = a.img; el.append(im); }
+  const d = document.createElement('div');
+  const b = document.createElement('b'); b.textContent = a.title || '';
+  const sp = document.createElement('span'); sp.textContent = a.text || '';
+  const em = document.createElement('em'); em.textContent = 'Ad · ' + (a.terms || 'affiliate link');
+  d.append(b, sp, em);
+  el.append(d);
+  const hint = document.createElement('p');
+  hint.className = 'slotHint';
+  hint.textContent = 'Ads cover the cost of running this site.';
+  const wrap = document.createElement('div');
+  wrap.append(el, hint);
+  mountSlot('bottom', wrap);
+}
+
+function mountAdsense(){
+  if (!CFG.adsense || !CFG.adsense.client) return;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(CFG.adsense.client);
+  s.crossOrigin = 'anonymous';
+  document.head.append(s);
+  const ins = document.createElement('ins');
+  ins.className = 'adsbygoogle';
+  ins.style.display = 'block';
+  ins.dataset.adClient = CFG.adsense.client;
+  ins.dataset.adSlot = CFG.adsense.slot;
+  ins.dataset.adFormat = 'auto';
+  ins.dataset.fullWidthResponsive = 'true';
+  const wrap = document.createElement('div');
+  wrap.append(ins);
+  mountSlot('bottom', wrap);
+  try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
+}
+
+/* buffering / stall overlay */
+let ovT = 0, ovOn = false, stallT = 0;
+
+function busy(now){
+  clearTimeout(ovT);
+  if (now) { ovOn = true; $('ov').hidden = false; }
+  if (!stallT) stallT = setTimeout(showStall, 6000);
+  ovT = setTimeout(() => {
+    ovOn = true; $('ov').hidden = false;
+    if (cur) showOverlayAd();
+  }, CFG.adDelay);
+}
+
+function showStall(){
+  stallT = 0;
+  if (!cur) return;
+  ovOn = true; $('ov').hidden = false;
+  const w = document.createElement('div');
+  w.className = 'ad stall';
+  const h = document.createElement('div');
+  const hb = document.createElement('b'); hb.textContent = 'Connection struggling?';
+  h.append(hb);
+  const r = document.createElement('button');
+  r.textContent = 'Retry'; r.onclick = () => play(cur, curLi);
+  w.append(h, r);
+  const a = bySlot('stall')[0];
+  if (a) {
+    const l = document.createElement('a');
+    l.href = a.url; l.target = '_blank'; l.rel = 'sponsored noopener noreferrer';
+    l.style.cssText = 'color:inherit;text-decoration:none;font-size:.85rem';
+    const t = document.createElement('small'); t.textContent = 'Ad';
+    l.append(t, document.createTextNode(' ' + (a.text || '')));
+    w.append(l);
+  }
+  $('adbox').replaceChildren(w);
+}
+
+function idle(){
+  clearTimeout(ovT); clearTimeout(stallT); stallT = 0;
+  ovOn = false; $('ov').hidden = true; $('adbox').replaceChildren();
+}
+
+/* ============================================================
+   PLAYLIST PARSING / LOADING
+   ============================================================ */
+function parseM3U(txt){
+  const out = []; let c = null;
+  for (const raw of txt.split(/\r?\n/)) {
+    const l = raw.trim();
+    if (!l) continue;
+    if (l.startsWith('#EXTINF')) {
+      const name = (l.split(',').pop() || 'Channel').trim();
+      const id = (l.match(/tvg-id="([^"]*)"/) || [])[1] || '';
+      const logo = (l.match(/tvg-logo="([^"]*)"/) || [])[1] || '';
+      const group = (l.match(/group-title="([^"]*)"/) || [])[1] || '';
+      c = { key: id || slug(name), name, group, logo, url: '' };
+    } else if (c && /^https?:\/\//i.test(l)) {
+      c.url = l; out.push(c); c = null;
+    }
+  }
+  return out;
+}
+
+async function fetchList(){
+  const cached = store.get('au-list');
+  if (cached) {
+    try { const o = JSON.parse(cached); if (Date.now() - o.t < CFG.listTTL && o.body) return o.body } catch {}
+  }
+  for (const src of CFG.sources) {
+    try {
+      const r = await fetch(src, {cache:'no-cache'});
+      if (!r.ok) continue;
+      const body = await r.text();
+      if (body && body.includes('#EXTINF')) {
+        store.set('au-list', JSON.stringify({t: Date.now(), body}));
+        return body;
+      }
+    } catch {}
+  }
+  return '';
+}
+
+async function loadChannels(){
+  try { chans = await (await fetch('channels.json', {cache:'no-cache'})).json() } catch { chans = [] }
+  render();
+
+  const body = await fetchList();
+  if (body) {
+    const extra = parseM3U(body).filter(c => c.name && c.url.startsWith('https://'));
+    const seen = new Set(chans.map(c => c.url));
+    for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
+    render();
+  }
+
+  resolvePending();
+}
+
+function keyOf(c){ return c.key || slug(c.name) }
+
+function findChannel(key){
+  if (!key) return null;
+  const k = String(key).toLowerCase();
+  return chans.find(c => String(keyOf(c)).toLowerCase() === k)
+      || chans.find(c => slug(c.name) === slug(key))
+      || chans.find(c => c.name.toLowerCase() === k)
+      || null;
+}
+
+function resolvePending(){
+  const key = pendingKey || CFG.defaultKey;
+  let c = findChannel(key);
+  if (!c) {
+    // auto-pick: prefer ABC, else first playable entry
+    c = chans.find(x => /^abc/i.test(x.name)) || chans[0];
+  }
+  if (!c) { $('now').textContent = 'No channels available'; $('err').textContent = 'The channel list could not be loaded.'; return }
+  const li = document.querySelector(`#list li[data-key="${CSS.escape(keyOf(c))}"]`);
+  play(c, li || null);
+}
+
+/* ============================================================
+   PLAYER
+   ============================================================ */
+function play(c, li){
+  au.pause(); openD(false);
+  cur = c; curLi = li || null;
+  $('err').textContent = '';
+  $('now').textContent = c.name;
+  document.querySelectorAll('#list li.on').forEach(e => e.classList.remove('on'));
+  if (li) li.classList.add('on');
+
+  if (hls) { hls.destroy(); hls = null }
+  v.removeAttribute('src');
+  busy(true);
+
+  const src = c.url;
+  if (!src) { $('err').textContent = 'This channel has no stream URL.'; idle(); return }
+
+  if (v.canPlayType('application/vnd.apple.mpegurl') && !window.Hls) {
+    v.src = src;
+  } else if (window.Hls && Hls.isSupported()) {
+    hls = new Hls({
+      maxBufferLength: 12,
+      maxMaxBufferLength: 24,
+      capLevelToPlayerSize: true,
+      abrEwmaDefaultEstimate: 400000,
+      startLevel: 0,
+      testBandwidth: true,
+      enableWorker: true
+    });
+    hls.loadSource(src);
+    hls.attachMedia(v);
+    hls.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal) return;
+      $('err').textContent = 'Cannot play this stream (' + d.type + ').';
+      if (d.type === 'networkError') { busy(true); showStall(); }
+      else { idle(); showBigPlay(); }
+    });
+  } else {
+    v.src = src;
+  }
+
+  v.muted = true;
+  const p = v.play();
+  if (p && p.catch) p.catch(() => { showBigPlay() });
+
+  if (!played) { played = true; setTimeout(afterFirstPlay, 1200) }
+}
+
+function afterFirstPlay(){
+  renderBottomSlot();
+  if (AD.list.some(a => a.slot && a.slot.includes('bottom'))) return;
+  mountAdsense();
+}
+
+function showBigPlay(){ $('bigplay').hidden = false }
+
+function showSound(){
+  if (!v.muted) return;
+  $('unmute').hidden = false;
+}
+
+$('bigplay').onclick = () => {
+  $('bigplay').hidden = true;
+  v.muted = true;
+  v.play().catch(() => {});
+};
+
+$('unmute').onclick = () => {
+  v.muted = false;
+  v.volume = 1;
+  $('unmute').hidden = true;
+};
+
+v.addEventListener('volumechange', () => { if (!v.muted) $('unmute').hidden = true });
+v.addEventListener('playing', () => { idle(); $('bigplay').hidden = true; showSound() });
+['waiting','stalled'].forEach(e => v.addEventListener(e, () => { if (!v.paused || v.readyState < 3) busy(false) }));
+['pause','ended','error','emptied'].forEach(e => v.addEventListener(e, idle));
+
+/* ============================================================
+   CHANNEL LIST UI
+   ============================================================ */
+function render(){
+  const q = $('q').value.toLowerCase();
+  const list = $('list');
+  list.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  chans.filter(c => c.name.toLowerCase().includes(q)).forEach(c => {
+    const li = document.createElement('li');
+    li.dataset.key = keyOf(c);
+    const b = document.createElement('b'); b.textContent = c.name;
+    const sm = document.createElement('small'); sm.textContent = c.group || '';
+    li.append(b, sm);
+    li.onclick = () => play(c, li);
+    frag.append(li);
+  });
+  list.append(frag);
+  if (cur) {
+    const on = list.querySelector(`li[data-key="${CSS.escape(keyOf(cur))}"]`);
+    if (on) on.classList.add('on');
+  }
+}
+
+$('q').oninput = render;
+
+const dr = $('drawer'), sc = $('scrim');
+function openD(o){
+  dr.classList.toggle('open', o);
+  sc.classList.toggle('on', o);
+  if (o) { const on = dr.querySelector('li.on'); if (on) on.scrollIntoView({block:'center'}) }
+}
+$('menu').onclick = () => openD(true);
+sc.onclick = () => openD(false);
+addEventListener('keydown', e => { if (e.key === 'Escape') openD(false) });
+
+let tx = 0, ty = 0;
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY }, {passive:true});
+addEventListener('touchend', e => {
+  if ($('tv').hidden) return;
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (dx > 0 && tx < 28) openD(true);
+  else if (dx < 0 && dr.classList.contains('open')) openD(false);
+}, {passive:true});
+
+$('add').onclick = () => {
+  const u = prompt('M3U playlist URL (https, a source you are allowed to use):', store.get('playlist') || '');
+  if (u === null) return;
+  if (!u.trim()) { store.del('playlist'); $('err').textContent = 'Playlist removed.'; return }
+  if (!/^https:\/\//i.test(u.trim())) { $('err').textContent = 'Only https:// links are accepted.'; return }
+  store.set('playlist', u.trim());
+  loadUserPlaylist();
+};
+
+async function loadUserPlaylist(){
+  const u = store.get('playlist');
+  if (!u) return;
+  try {
+    const txt = await (await fetch(u)).text();
+    const extra = parseM3U(txt).map(c => ({...c, ext: 1, group: c.group || 'My playlist'}));
+    const seen = new Set(chans.map(c => c.url));
+    chans = chans.filter(c => !c.ext);
+    for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
+    render();
+  } catch {
+    $('err').textContent = 'Playlist failed to load (CORS or network).';
+  }
+}
+
+/* ============================================================
+   RADIO
+   ============================================================ */
+async function loadRadio(){
+  let st = [];
+  try { st = await (await fetch('radio.json')).json() } catch {}
+  st.forEach(s => {
+    const li = document.createElement('li');
+    const b = document.createElement('b'); b.textContent = s.name;
+    const sm = document.createElement('small'); sm.textContent = s.desc || '';
+    li.append(b, sm);
+    li.onclick = () => {
+      document.querySelectorAll('#rlist li.on').forEach(e => e.classList.remove('on'));
+      li.classList.add('on');
+      playRadio(s, 0);
+    };
+    $('rlist').append(li);
+  });
+}
+
+function playRadio(s, i){
+  v.pause(); $('rerr').textContent = ''; $('rnow').textContent = s.name;
+  au.onerror = () => {
+    if (i + 1 < s.urls.length) playRadio(s, i + 1);
+    else $('rerr').textContent = 'Station unavailable right now.';
+  };
+  au.src = s.urls[i];
+  au.play().catch(() => {});
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: s.name, artist: s.credit || 'Radio',
+      artwork: [{src:'icon-512.png', sizes:'512x512', type:'image/png'}]
+    });
+  }
+}
+au.addEventListener('play', () => v.pause());
+
+/* ============================================================
+   PWA
+   ============================================================ */
+let dp;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; $('inst').hidden = false });
+$('inst').onclick = () => dp && dp.prompt();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+/* ============================================================
+   BOOT — deep link first, then load everything
+   ============================================================ */
+(function boot(){
+  const q = new URLSearchParams(location.search);
+  pendingKey = q.get('c') || q.get('channel') || null;
+  if (q.get('a') === '0') CFG.autoplay = false;
+  const u = q.get('u');
+  if (u && /^https:\/\//i.test(u)) store.set('playlist', u);
+
+  loadAds();
+  loadRadio();
+  loadChannels().then(loadUserPlaylist);
+})();
+</script>
+</body>
+</html>

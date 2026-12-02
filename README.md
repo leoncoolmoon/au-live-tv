@@ -1,0 +1,115 @@
+# AU Live TV
+
+A single-page player for Australian free-to-air TV and radio, built for phones.
+No build step, no framework, no server. Scan a QR code, the page opens, one tap
+and the channel is playing.
+
+## What is in this folder
+
+| File | Purpose |
+|---|---|
+| `index.html` | The whole app — player, channel list, ads, deep links |
+| `channels.json` | Pinned channels, loaded first (fast path on a cold scan) |
+| `radio.json` | Radio stations |
+| `ads.json` | Ad cards. **This is the only file you edit to change an ad** |
+| `ads.txt` | Authorised sellers. Empty until an ad network approves the site |
+| `qr.html` | Generates printable QR codes for each channel |
+| `privacy.html` | Privacy policy — required by ad networks |
+| `sw.js` | Service worker: caches the shell, never caches video |
+| `_headers`, `_redirects` | Cloudflare Pages only; GitHub Pages ignores them |
+| `.nojekyll` | Tells GitHub Pages not to run Jekyll |
+
+## Deploy to GitHub Pages
+
+1. Create a **public** repository on GitHub, e.g. `au-live-tv`. Do not add a README.
+2. From this folder:
+
+```bash
+git init -b main
+git add .
+git commit -m "AU Live TV player"
+git remote add origin https://github.com/USERNAME/au-live-tv.git
+git push -u origin main
+```
+
+3. Repository → **Settings → Pages** → Source: *Deploy from a branch* →
+   Branch: `main`, folder: `/ (root)` → Save.
+4. Wait about a minute. The site appears at
+   `https://USERNAME.github.io/au-live-tv/`
+
+Test a deep link: `https://USERNAME.github.io/au-live-tv/?c=ABCNews.au`
+
+## Deploy to Cloudflare Pages (recommended once there is a real domain)
+
+1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git**
+2. Pick the same repository.
+3. Build command: leave **empty**. Build output directory: `/`
+4. Add a custom domain, e.g. `tv.example.com`, and create the CNAME at your DNS provider.
+
+Every `git push` redeploys in about 30 seconds.
+
+## Changing the ad
+
+Open `ads.json`. One card:
+
+```json
+{
+  "id": "esim-1",
+  "slot": ["stall", "bottom"],
+  "title": "Wi-Fi won't stream?",
+  "text": "A$2.80/GB · installs in 2 min, no shop, no queue.",
+  "url": "https://YOUR-AFFILIATE-LINK",
+  "terms": "Ad · affiliate link",
+  "img": "esim-example.svg"
+}
+```
+
+- `slot` decides where it appears: `stall` = card shown after 6 seconds of not
+  playing, `bottom` = permanent card under the player, `overlay` = the buffering
+  overlay.
+- Replace `url` with your tracking link. Nothing else needs to change.
+- To disable ads entirely, empty the `campaigns` array.
+
+### Adding display ads later
+
+When AdSense approves the site, put your IDs in `ads.json`:
+
+```json
+"adsense": { "client": "ca-pub-XXXXXXXXXXXXXXXX", "slot": "1234567890" }
+```
+
+and remove `"bottom"` from the card's `slot` array so the two do not compete.
+Then paste the line AdSense gives you into `ads.txt`.
+
+## Making poster codes
+
+Open `/qr.html` on the deployed site, choose a channel group, press **Print**.
+Print at 100% scale — shrinking the page makes the codes harder to scan from
+a distance. Always test one printed code with a phone before a print run.
+
+For shorter, denser codes use `_redirects` (Cloudflare Pages only):
+
+```
+/abc    /?c=ABCNews.au   302
+```
+
+then point the QR at `https://tv.example.com/abc`.
+
+## How the channel list loads
+
+1. `channels.json` renders immediately — this is what makes a cold QR scan fast.
+2. In the background the page fetches `https://iptv-org.github.io/iptv/countries/au.m3u`
+   and appends anything new. The response is cached in `localStorage` for 6 hours.
+3. A channel is matched by `tvg-id`, then by name, so `?c=` keeps working when
+   the list is refreshed.
+
+Only `https://` streams are accepted. Video is never proxied through this site —
+the browser connects straight to the broadcaster.
+
+## Known limits
+
+- Most Australian broadcasters geo-block to Australian IPs.
+- Hospital and public Wi-Fi commonly throttles or blocks video. The player starts
+  at the lowest bitrate on purpose so it starts at all; if it stalls, mobile data
+  is the answer.
+- Channels with DRM or a login wall cannot play here.

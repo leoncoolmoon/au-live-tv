@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Poster codes — AU Live TV</title>
+<style>
+:root{--bg:#fff;--fg:#0f172a;--line:#d8dee6;--acc:#0ea5e9}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:16px;border-bottom:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,button,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}
+input[type=text]{min-width:280px;flex:1}
+main{padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+.card canvas{width:100%;max-width:200px;height:auto;display:block;margin:6px auto}
+.card b{display:block;font-size:.92rem;margin-bottom:4px;min-height:2.6em;overflow:hidden}
+.card code{font-size:.62rem;opacity:.6;word-break:break-all;display:block;margin-top:4px}
+.hint{font-size:.85rem;opacity:.7;margin:0 16px 10px}
+@media print{
+  header,.hint{display:none}
+  main{padding:0}
+  .grid{grid-template-columns:repeat(3,1fr);gap:8px}
+  .card{border-color:#bbb}
+  .card code{opacity:.45}
+}
+</style>
+</head>
+<body>
+<header>
+  <b>Poster codes</b>
+  <input type="text" id="base" spellcheck="false">
+  <select id="filter">
+    <option value="all">All channels</option>
+    <option value="abc">ABC only</option>
+    <option value="sbs">SBS only</option>
+    <option value="seven">Seven only</option>
+    <option value="nine">Nine only</option>
+    <option value="ten">Ten only</option>
+  </select>
+  <button id="go">Rebuild</button>
+  <button id="print">Print</button>
+</header>
+<p class="hint">Each code opens the player and starts that channel automatically. Print at 100% — do not shrink to fit, or phones will struggle to scan. Test one on a phone before you print a run.</p>
+<main><div class="grid" id="grid"></div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const slug = s => String(s||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const listEl = $('grid');
+
+$('base').value = location.origin + location.pathname.replace(/qr\.html$/, '');
+
+async function channels(){
+  let out = [];
+  try { out = await (await fetch('channels.json', {cache:'no-store'})).json() } catch {}
+  try {
+    const cached = JSON.parse(localStorage.getItem('au-list') || 'null');
+    let body = cached && cached.body;
+    if (!body) {
+      const r = await fetch('https://iptv-org.github.io/iptv/countries/au.m3u');
+      body = await r.text();
+    }
+    for (const line of body.split(/\r?\n/)) { /* placeholder */ }
+    out = out.concat(parseM3U(body));
+  } catch {}
+  const seen = new Set();
+  return out.filter(c => c.url && c.name && !seen.has(c.url) && seen.add(c.url));
+}
+
+function parseM3U(txt){
+  const out = []; let c = null;
+  for (const raw of txt.split(/\r?\n/)) {
+    const l = raw.trim(); if (!l) continue;
+    if (l.startsWith('#EXTINF')) {
+      const name = (l.split(',').pop() || 'Channel').trim();
+      const id = (l.match(/tvg-id="([^"]*)"/) || [])[1] || '';
+      c = { key: id || slug(name), name };
+    } else if (c && /^https?:\/\//i.test(l)) { c.url = l; out.push(c); c = null }
+  }
+  return out;
+}
+
+function matches(name, f){
+  if (f === 'all') return true;
+  const n = name.toLowerCase();
+  if (f === 'abc') return n.startsWith('abc');
+  if (f === 'sbs') return n.includes('sbs');
+  if (f === 'seven') return n.includes('seven') || n.includes('7');
+  if (f === 'nine') return n.includes('nine') || n.includes('9');
+  if (f === 'ten') return n.includes('ten') || n.includes('10');
+  return true;
+}
+
+async function build(){
+  const base = $('base').value.replace(/\/$/, '');
+  const f = $('filter').value;
+  listEl.innerHTML = '<p>Loading…</p>';
+  const all = await channels();
+  const picked = all.filter(c => matches(c.name, f)).slice(0, 120);
+  listEl.innerHTML = '';
+  for (const c of picked) {
+    const url = base + '/?c=' + encodeURIComponent(c.key);
+    const card = document.createElement('div');
+    card.className = 'card';
+    const b = document.createElement('b'); b.textContent = c.name;
+    const cv = document.createElement('canvas');
+    const code = document.createElement('code'); code.textContent = url.replace(/^https?:\/\//,'');
+    card.append(b, cv, code);
+    listEl.append(card);
+    try { await QRCode.toCanvas(cv, url, {width: 420, margin: 1, errorCorrectionLevel: 'M'}) } catch {}
+  }
+  if (!picked.length) listEl.innerHTML = '<p>No channels matched. Try “All channels”.</p>';
+}
+
+$('go').onclick = build;
+$('print').onclick = () => window.print();
+build();
+</script>
+</body>
+</html>

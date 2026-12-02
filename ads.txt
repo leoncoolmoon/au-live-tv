@@ -1,0 +1,9 @@
+# ads.txt — authorised digital sellers
+#
+# This file must sit at the root of the site. It is harmless while empty.
+# When an ad network approves the site, paste the exact line they give you.
+#
+# Google AdSense format (replace pub-0000000000000000 with your publisher ID):
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+#
+# Affiliate networks do not use ads.txt — only programmatic display does.
