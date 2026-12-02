@@ -423,6 +423,7 @@ function play(c, li){
   cur = c; curLi = li || null;
   $('err').textContent = '';
   $('now').textContent = c.name;
+  try { history.replaceState(null, '', '?c=' + encodeURIComponent(keyOf(c))) } catch {}
   document.querySelectorAll('#list li.on').forEach(e => e.classList.remove('on'));
   if (li) li.classList.add('on');
 
