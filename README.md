@@ -97,14 +97,19 @@ then point the QR at `https://tv.example.com/abc`.
 
 ## How the channel list loads
 
-1. `channels.json` renders immediately — this is what makes a cold QR scan fast.
-2. In the background the page fetches `https://iptv-org.github.io/iptv/countries/au.m3u`
-   and appends anything new. The response is cached in `localStorage` for 6 hours.
-3. A channel is matched by `tvg-id`, then by name, so `?c=` keeps working when
-   the list is refreshed.
+`channels.json` is a **curated snapshot**: every entry was tested for a working
+manifest → variant → segment chain with cross-origin headers. On the day it was
+built, 44 of the 79 entries in iptv-org's Australian list passed; the other 35
+(dead, geo-blocked at the manifest, DRM, http-only) were left out. The live list
+is no longer merged at runtime — doing so just added dozens of channels that
+cannot play.
 
-Only `https://` streams are accepted. Video is never proxied through this site —
-the browser connects straight to the broadcaster.
+To rebuild the snapshot after streams change, run the curation script in the
+parent folder of this repo (`node curate.mjs`). It rewrites `channels.json`.
+
+A channel is matched by `key` (the original `tvg-id`), then by name, so `?c=`
+keeps working. Only `https://` streams are accepted. Video is never proxied
+through this site — the browser connects straight to the broadcaster.
 
 ## Known limits
 

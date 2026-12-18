@@ -15,6 +15,7 @@
 :root{--bg:#f8fafc;--fg:#0f172a;--card:#fff;--line:#e2e8f0;--acc:#0ea5e9;--warn:#f59e0b}
 @media (prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#f1f5f9;--card:#1e293b;--line:#334155}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 main{max-width:960px;margin:auto;padding:12px}
@@ -135,8 +136,8 @@ footer a{color:inherit}
 <h3>Why a channel sometimes does not play</h3>
 <ul>
 <li><b>Geo-blocking.</b> Most Australian broadcasters only serve Australian IP addresses. Outside Australia the stream will refuse to load, and that is the broadcaster's decision, not something this site can change.</li>
-<li><b>The stream moved.</b> Broadcasters change stream addresses without notice. Lists are refreshed from the community sources below, but a stale entry can persist for a while.</li>
-<li><b>DRM or a login wall.</b> Some services only play inside their own app. Those channels are listed but will not open here.</li>
+<li><b>The stream moved.</b> Broadcasters change stream addresses without notice, so a channel that worked last month can stop without warning. The built-in list is a verified snapshot, refreshed from the sources below.</li>
+<li><b>DRM or a login wall.</b> Some services only play inside their own app, so they are left out of the built-in list.</li>
 <li><b>Slow network.</b> The player starts at the lowest quality and climbs. On a weak Wi-Fi signal the picture may stay low-resolution — that is deliberate, so it starts at all.</li>
 </ul>
 
@@ -144,7 +145,7 @@ footer a{color:inherit}
 <p>Press <b>+ Playlist</b> and paste an <code>https://</code> link to an M3U or M3U8 playlist that you are allowed to use. It is stored in this browser only and is never uploaded anywhere. Press the same button with an empty field to remove it. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
 
 <h3>Where the channel list comes from</h3>
-<p>The built-in list is fetched at runtime from public community projects (iptv-org and Free-TV/IPTV), which index streams that broadcasters publish openly. This site hosts no video, runs no server, and stores no accounts. Every stream is played directly from the broadcaster's own servers to your device.</p>
+<p>The built-in list is a snapshot of public community projects (iptv-org and Free-TV/IPTV), which index streams that broadcasters publish openly. Each entry was tested for a working video stream and cross-origin access before it was added; dead, geo-blocked and DRM-protected entries were dropped. This site hosts no video, runs no server, and stores no accounts. Every stream is played directly from the broadcaster's own servers to your device.</p>
 
 <h3>Data use</h3>
 <p>Standard-definition streaming uses roughly 0.3–0.7 GB per hour, high definition 1.5–3 GB per hour. On mobile data, watch the quality indicator — and if you are on Wi-Fi that throttles video, switching to mobile data usually fixes it.</p>
@@ -166,11 +167,11 @@ Ads are labelled “Ad” and appear only while a channel is loading or bufferin
    CONFIG — edit this block only
    ============================================================ */
 const CFG = {
-  defaultKey: null,          // e.g. 'ABCNews.au' — null = auto-pick (ABC, then first)
+  defaultKey: 'ABCNews.au@Sydney',   // null = auto-pick (first ABC, then first entry)
   autoplay: true,            // start playing as soon as the page opens
-  sources: [                 // tried in order, first success wins
-    'https://iptv-org.github.io/iptv/countries/au.m3u',
-    'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8'
+  mergeRemote: false,        // true = also pull the live iptv-org list (adds many dead entries)
+  sources: [                 // used only when mergeRemote is true
+    'https://iptv-org.github.io/iptv/countries/au.m3u'
   ],
   listTTL: 6 * 3600 * 1000,  // keep the fetched list for 6h (fast re-scan)
   adDelay: 700,              // ms of buffering before an overlay ad may show
@@ -195,7 +196,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
   $('tv').hidden = b.dataset.t !== 'tv';
   $('radio').hidden = b.dataset.t !== 'radio';
-  if (b.dataset.t === 'radio') { v.pause(); }
+  if (b.dataset.t === 'radio') { v.pause(); openD(false); } else { au.pause(); }
 });
 
 /* ============================================================
@@ -381,12 +382,14 @@ async function loadChannels(){
   try { chans = await (await fetch('channels.json', {cache:'no-cache'})).json() } catch { chans = [] }
   render();
 
-  const body = await fetchList();
-  if (body) {
-    const extra = parseM3U(body).filter(c => c.name && c.url.startsWith('https://'));
-    const seen = new Set(chans.map(c => c.url));
-    for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
-    render();
+  if (CFG.mergeRemote) {
+    const body = await fetchList();
+    if (body) {
+      const extra = parseM3U(body).filter(c => c.name && c.url.startsWith('https://'));
+      const seen = new Set(chans.map(c => c.url));
+      for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
+      render();
+    }
   }
 
   resolvePending();
@@ -442,15 +445,14 @@ function play(c, li){
       maxMaxBufferLength: 24,
       capLevelToPlayerSize: true,
       abrEwmaDefaultEstimate: 400000,
-      startLevel: 0,
-      testBandwidth: true,
+      startLevel: -1,
       enableWorker: true
     });
     hls.loadSource(src);
     hls.attachMedia(v);
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal) return;
-      $('err').textContent = 'Cannot play this stream (' + d.type + ').';
+      $('err').textContent = 'Cannot play this stream (' + d.type + (d.details ? ' — ' + d.details : '') + ').';
       if (d.type === 'networkError') { busy(true); showStall(); }
       else { idle(); showBigPlay(); }
     });

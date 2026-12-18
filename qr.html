@@ -58,17 +58,8 @@ $('base').value = location.origin + location.pathname.replace(/qr\.html$/, '');
 async function channels(){
   let out = [];
   try { out = await (await fetch('channels.json', {cache:'no-store'})).json() } catch {}
-  try {
-    const cached = JSON.parse(localStorage.getItem('au-list') || 'null');
-    let body = cached && cached.body;
-    if (!body) {
-      const r = await fetch('https://iptv-org.github.io/iptv/countries/au.m3u');
-      body = await r.text();
-    }
-    out = out.concat(parseM3U(body));
-  } catch {}
   const seen = new Set();
-  return out.filter(c => c.url && c.name && !seen.has(c.url) && seen.add(c.url));
+  return out.filter(c => c.url && c.name && c.key && !seen.has(c.url) && seen.add(c.url));
 }
 
 function parseM3U(txt){
