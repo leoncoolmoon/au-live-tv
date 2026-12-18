@@ -67,6 +67,7 @@ button{cursor:pointer;min-height:44px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:0;list-style:none}
 .grid li{padding:14px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:52px;display:flex;flex-direction:column;justify-content:center}
 .grid li.on{border-color:var(--acc);outline:2px solid var(--acc)}
+.grid li.more{text-align:center;opacity:.75;cursor:pointer}
 .grid small{display:block;opacity:.65;font-size:.75rem}
 audio{width:100%}
 .tvwrap{display:flex;gap:12px;align-items:flex-start}
@@ -205,6 +206,8 @@ const v = $('v'), au = $('a');
 try { au.referrerPolicy = 'no-referrer' } catch {}
 let chans = [], cur = null, curLi = null, hls = null, pendingKey = null, played = false;
 let curGroup = 'All';
+const PAGE = 80;
+let shown = PAGE, filtered = [], qTimer = 0;
 
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch { return null } },
@@ -535,17 +538,22 @@ function renderChips(){
     const btn = document.createElement('button');
     btn.textContent = g === 'All' ? 'All ' + chans.length : g;
     if (g === curGroup) btn.className = 'on';
-    btn.onclick = () => { curGroup = g; renderChips(); render(); $('list').scrollTop = 0 };
+    btn.onclick = () => {
+      curGroup = g;
+      for (const b of host.children) b.classList.toggle('on', b === btn);
+      shown = PAGE; render(); $('list').scrollTop = 0;
+    };
     host.append(btn);
   });
 }
 
 function render(){
-  const q = $('q').value.toLowerCase();
+  const q = $('q').value.trim().toLowerCase();
+  filtered = chans.filter(c => (curGroup === 'All' || (c.group || 'Other') === curGroup) && c.name.toLowerCase().includes(q));
   const list = $('list');
   list.innerHTML = '';
   const frag = document.createDocumentFragment();
-  chans.filter(c => (curGroup === 'All' || (c.group || 'Other') === curGroup) && c.name.toLowerCase().includes(q)).forEach(c => {
+  filtered.slice(0, shown).forEach(c => {
     const li = document.createElement('li');
     li.dataset.key = keyOf(c);
     const b = document.createElement('b'); b.textContent = c.name;
@@ -555,9 +563,15 @@ function render(){
     frag.append(li);
   });
   list.append(frag);
-  if (!list.children.length) {
+  if (!filtered.length) {
     const li = document.createElement('li');
     li.style.cursor = 'default'; li.textContent = 'No channels in this group.';
+    list.append(li);
+  } else if (filtered.length > shown) {
+    const li = document.createElement('li');
+    li.className = 'more';
+    li.textContent = 'Show more (' + (filtered.length - shown) + ' left)';
+    li.onclick = () => { shown += PAGE; render() };
     list.append(li);
   }
   if (cur) {
@@ -566,7 +580,7 @@ function render(){
   }
 }
 
-$('q').oninput = render;
+$('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { shown = PAGE; render() }, 150) };
 
 const dr = $('drawer'), sc = $('scrim');
 function openD(o){
@@ -606,6 +620,7 @@ async function loadUserPlaylist(){
     const seen = new Set(chans.map(c => c.url));
     chans = chans.filter(c => !c.ext);
     for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
+    shown = PAGE;
     render();
     renderChips();
   } catch {
