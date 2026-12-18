@@ -16,7 +16,7 @@
  {
   "key": "10Bold.au@Sydney",
   "name": "10 Bold",
-  "group": "Lifestyle;Relax",
+  "group": "Lifestyle",
   "logo": "https://i.imgur.com/2xglh33.png",
   "url": "https://dce3793146fef017.mediapackage.us-west-2.amazonaws.com/out/v1/55cdf73af7894775ba6de8f57482b66a/CMAF_HLS/index.m3u8"
  },
@@ -114,7 +114,7 @@
  {
   "key": "FoxSportsNews.au@SD",
   "name": "Fox Sports News",
-  "group": "News;Sports",
+  "group": "News",
   "logo": "https://i.imgur.com/FhMQrJk.png",
   "url": "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8"
  },
@@ -135,7 +135,7 @@
  {
   "key": "KordiaTV.nz@SD",
   "name": "Kordia TV",
-  "group": "Undefined",
+  "group": "Other",
   "logo": "https://i.imgur.com/BQ0qWzX.png",
   "url": "https://ptvlive.kordia.net.nz/out/v1/3fc2254c865a457c8d7fbbce227a2aae/index.m3u8"
  },
@@ -163,7 +163,7 @@
  {
   "key": "MrBeanAnimated.uk@English",
   "name": "Mr Bean Animated",
-  "group": "Animation;Kids",
+  "group": "Kids",
   "logo": "https://static.wikia.nocookie.net/logopedia/images/2/25/Mr._Bean_Animated_Series_stacked_logo.png",
   "url": "https://amg00627-amg00627c23-samsung-au-4110.playouts.now.amagi.tv/playlist.m3u8"
  },
@@ -212,14 +212,14 @@
  {
   "key": "RaiItalia.it@Australia",
   "name": "Rai Italia Australia",
-  "group": "Undefined",
+  "group": "Other",
   "logo": "https://i.imgur.com/1nN4rEP.png",
   "url": "https://d3k8wzt41aflvx.cloudfront.net/RAIHD/Live.m3u8"
  },
  {
   "key": "RaiWorldPremium.it@SD",
   "name": "Rai World Premium",
-  "group": "Undefined",
+  "group": "Other",
   "logo": "https://i.imgur.com/tDuKkh3.png",
   "url": "https://d3k8wzt41aflvx.cloudfront.net/RAIP/Live.m3u8"
  },

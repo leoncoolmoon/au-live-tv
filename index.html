@@ -18,7 +18,7 @@
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:960px;margin:auto;padding:12px}
+main{max-width:1440px;margin:auto;padding:12px}
 h1{font-size:1.15rem;margin:.2rem 0 .1rem}
 .lede{margin:0 0 8px;font-size:.85rem;opacity:.7}
 .tabs{display:flex;gap:6px;margin:8px 0}.tabs button{min-height:44px}.tabs .on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -58,6 +58,10 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:bl
 input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
 button{cursor:pointer;min-height:44px}
 #bar{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}#bar input{flex:1;min-width:140px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;margin:0 0 4px;scrollbar-width:none;flex:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{white-space:nowrap;padding:6px 12px;min-height:36px;border-radius:999px;font-size:.8rem;flex:none}
+.chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:0;list-style:none}
 .grid li{padding:14px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:52px;display:flex;flex-direction:column;justify-content:center}
 .grid li.on{border-color:var(--acc);outline:2px solid var(--acc)}
@@ -80,13 +84,25 @@ audio{width:100%}
   #menu{display:inline-block;margin-bottom:8px}
   .player{top:env(safe-area-inset-top);z-index:5;background:var(--bg);padding-bottom:4px}
 }
-details.guide{margin:18px 0 0;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+details.guide{max-width:960px;margin:18px auto 0;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
 details.guide summary{cursor:pointer;font-weight:600;min-height:32px}
 details.guide h3{font-size:.95rem;margin:14px 0 4px}
 details.guide p,details.guide li{font-size:.88rem;line-height:1.6;opacity:.85}
 details.guide ul{padding-left:18px}
 footer{font-size:.78rem;opacity:.7;margin:22px 0 8px;line-height:1.6}
 footer a{color:inherit}
+
+/* ---------- wide screens: use the width, keep the list manageable ---------- */
+@media (min-width:1100px){
+  main{padding:16px 24px}
+  h1{font-size:1.4rem}
+  .lede{font-size:.9rem}
+  #drawer{width:420px}
+  .tvwrap{gap:20px}
+  #list{grid-template-columns:1fr 1fr}
+  #list li{padding:12px 10px}
+  .player{top:12px}
+}
 </style>
 </head>
 <body>
@@ -102,6 +118,7 @@ footer a{color:inherit}
       <button id="add">+ Playlist</button>
       <button id="inst" hidden>Install</button>
     </div>
+    <div id="chips" class="chips"></div>
     <ul id="list" class="grid"></ul>
   </aside>
   <div id="scrim"></div>
@@ -121,7 +138,7 @@ footer a{color:inherit}
 
 <section id="radio" hidden>
   <div id="rnow">Select a station</div>
-  <audio id="a" controls></audio>
+  <audio id="a" controls referrerpolicy="no-referrer"></audio>
   <div id="rerr" class="err"></div>
   <ul id="rlist" class="grid"></ul>
   <p style="font-size:.85rem;opacity:.8">Radio streams directly from each station's own server. Please support them.</p>
@@ -182,7 +199,9 @@ const CFG = {
 /* ============================================================ */
 const $ = id => document.getElementById(id);
 const v = $('v'), au = $('a');
+try { au.referrerPolicy = 'no-referrer' } catch {}
 let chans = [], cur = null, curLi = null, hls = null, pendingKey = null, played = false;
+let curGroup = 'All';
 
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch { return null } },
@@ -381,6 +400,7 @@ async function fetchList(){
 async function loadChannels(){
   try { chans = await (await fetch('channels.json', {cache:'no-cache'})).json() } catch { chans = [] }
   render();
+  renderChips();
 
   if (CFG.mergeRemote) {
     const body = await fetchList();
@@ -389,6 +409,7 @@ async function loadChannels(){
       const seen = new Set(chans.map(c => c.url));
       for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
       render();
+      renderChips();
     }
   }
 
@@ -500,12 +521,28 @@ v.addEventListener('playing', () => { idle(); $('bigplay').hidden = true; showSo
 /* ============================================================
    CHANNEL LIST UI
    ============================================================ */
+function renderChips(){
+  const host = $('chips'); if (!host) return;
+  const counts = {};
+  chans.forEach(c => { const g = c.group || 'Other'; counts[g] = (counts[g] || 0) + 1 });
+  const groups = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  if (curGroup !== 'All' && !counts[curGroup]) curGroup = 'All';
+  host.innerHTML = '';
+  ['All', ...groups].forEach(g => {
+    const btn = document.createElement('button');
+    btn.textContent = g === 'All' ? 'All ' + chans.length : g;
+    if (g === curGroup) btn.className = 'on';
+    btn.onclick = () => { curGroup = g; renderChips(); render(); $('list').scrollTop = 0 };
+    host.append(btn);
+  });
+}
+
 function render(){
   const q = $('q').value.toLowerCase();
   const list = $('list');
   list.innerHTML = '';
   const frag = document.createDocumentFragment();
-  chans.filter(c => c.name.toLowerCase().includes(q)).forEach(c => {
+  chans.filter(c => (curGroup === 'All' || (c.group || 'Other') === curGroup) && c.name.toLowerCase().includes(q)).forEach(c => {
     const li = document.createElement('li');
     li.dataset.key = keyOf(c);
     const b = document.createElement('b'); b.textContent = c.name;
@@ -515,6 +552,11 @@ function render(){
     frag.append(li);
   });
   list.append(frag);
+  if (!list.children.length) {
+    const li = document.createElement('li');
+    li.style.cursor = 'default'; li.textContent = 'No channels in this group.';
+    list.append(li);
+  }
   if (cur) {
     const on = list.querySelector(`li[data-key="${CSS.escape(keyOf(cur))}"]`);
     if (on) on.classList.add('on');
@@ -562,6 +604,7 @@ async function loadUserPlaylist(){
     chans = chans.filter(c => !c.ext);
     for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
     render();
+    renderChips();
   } catch {
     $('err').textContent = 'Playlist failed to load (CORS or network).';
   }
