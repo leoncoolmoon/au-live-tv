@@ -18,10 +18,13 @@
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:1440px;margin:auto;padding:12px}
+main{max-width:none;margin:auto;padding:12px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
 h1{font-size:1.15rem;margin:.2rem 0 .1rem}
+h1 .tgl{font:inherit;font-weight:700;line-height:1.3;color:var(--fg);background:none;border:0;border-bottom:2px solid transparent;border-radius:4px;padding:0 2px;margin:0;min-height:0;opacity:.38;cursor:pointer}
+h1 .tgl.on{opacity:1;color:var(--acc);border-bottom-color:var(--acc)}
+#inst{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:10px;flex:none}
 .lede{margin:0 0 8px;font-size:.85rem;opacity:.7}
-.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{min-height:44px}.tabs .on{background:var(--acc);color:#fff;border-color:var(--acc)}
 
 /* ---------- player ---------- */
 .stage{position:relative}
@@ -58,9 +61,8 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:bl
 input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
 button{cursor:pointer;min-height:44px}
 #bar{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}#bar input{flex:1;min-width:140px}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;margin:0 0 4px;scrollbar-width:none;flex:none}
-.chips::-webkit-scrollbar{display:none}
-.chips button{white-space:nowrap;padding:6px 12px;min-height:36px;border-radius:999px;font-size:.8rem;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px;margin:0 0 4px;flex:none}
+.chips button{white-space:nowrap;padding:5px 10px;min-height:32px;border-radius:6px;font-size:.78rem;flex:none}
 .chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:0;list-style:none}
 .grid li{padding:14px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:52px;display:flex;flex-direction:column;justify-content:center}
@@ -68,14 +70,14 @@ button{cursor:pointer;min-height:44px}
 .grid small{display:block;opacity:.65;font-size:.75rem}
 audio{width:100%}
 .tvwrap{display:flex;gap:12px;align-items:flex-start}
-#drawer{width:300px;flex:none;position:sticky;top:8px;max-height:calc(100dvh - 24px);display:flex;flex-direction:column;min-height:0}
+#drawer{width:300px;flex:none;position:sticky;top:8px;height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;min-height:0}
 #list,#rlist{grid-template-columns:1fr;overflow-y:auto;overscroll-behavior:contain;min-height:0;margin:0}
 #list{flex:1}#rlist{max-height:60dvh}
 .player{flex:1;min-width:0;position:sticky;top:8px}
 #menu,#scrim{display:none}
 @media (max-width:800px){
   .tvwrap{display:block}
-  #drawer{position:fixed;z-index:20;top:0;left:0;bottom:0;max-height:none;width:min(86vw,330px);
+  #drawer{position:fixed;z-index:20;top:0;left:0;bottom:0;height:auto;max-height:none;width:min(86vw,330px);
     padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);
     background:var(--bg);box-shadow:4px 0 20px #0005;transform:translateX(-105%);transition:transform .25s}
   #drawer.open{transform:none}
@@ -94,29 +96,30 @@ footer a{color:inherit}
 
 /* ---------- wide screens: use the width, keep the list manageable ---------- */
 @media (min-width:1100px){
-  main{padding:16px 24px}
+  main{padding:14px 16px}
   h1{font-size:1.4rem}
   .lede{font-size:.9rem}
   #drawer{width:420px}
-  .tvwrap{gap:20px}
-  #list{grid-template-columns:1fr 1fr}
-  #list li{padding:12px 10px}
+  .tvwrap{gap:16px}
   .player{top:12px}
 }
 </style>
 </head>
 <body>
 <main>
-<h1>📺 AU Live TV</h1>
+<div class="topbar">
+  <h1>AU Live <button class="tgl on" data-t="tv">TV</button> &amp; <button class="tgl" data-t="radio">Radio</button></h1>
+  <button id="inst" hidden aria-label="Install app" title="Install app">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+  </button>
+</div>
 <p class="lede">Free-to-air TV on your phone. No app, no sign-up.</p>
-<div class="tabs"><button data-t="tv" class="on">TV</button><button data-t="radio">Radio</button></div>
 
 <section id="tv" class="tvwrap">
   <aside id="drawer">
     <div id="bar">
       <input id="q" placeholder="Search channels" autocomplete="off" enterkeyhint="search">
       <button id="add">+ Playlist</button>
-      <button id="inst" hidden>Install</button>
     </div>
     <div id="chips" class="chips"></div>
     <ul id="list" class="grid"></ul>
@@ -211,8 +214,8 @@ const store = {
 const slug = s => String(s||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
 /* ---------- tabs ---------- */
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+document.querySelectorAll('.tgl').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tgl').forEach(x => x.classList.toggle('on', x === b));
   $('tv').hidden = b.dataset.t !== 'tv';
   $('radio').hidden = b.dataset.t !== 'radio';
   if (b.dataset.t === 'radio') { v.pause(); openD(false); } else { au.pause(); }

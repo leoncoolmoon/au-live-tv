@@ -1,4 +1,4 @@
-const V='au-tv-v4',SHELL=['./','index.html','manifest.webmanifest','radio.json','icon-192.png','icon-512.png',
+﻿const V='au-tv-v5',SHELL=['./','index.html','manifest.webmanifest','radio.json','icon-192.png','icon-512.png',
 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js'];
 
 self.addEventListener('install',e=>{
