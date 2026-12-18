@@ -61,7 +61,7 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:bl
 input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
 button{cursor:pointer;min-height:44px}
 #bar{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}#bar input{flex:1;min-width:140px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px;margin:0 0 4px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px;margin:0 0 4px;flex:none;max-height:33dvh;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start}
 .chips button{white-space:nowrap;padding:5px 10px;min-height:32px;border-radius:6px;font-size:.78rem;flex:none}
 .chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:0;list-style:none}
