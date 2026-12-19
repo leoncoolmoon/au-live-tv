@@ -242,6 +242,7 @@ async function handle(m){
   if (m.t === 'hello') {
     if (role === 'host' && hostOffer && !connected) {
       log('对方已进入房间，重发 offer');
+      $('state').textContent = '对方已进入房间，正在交换连接信息…';
       await pub({ t: 'offer', sdp: hostOffer });
       armTimeout();
     }
@@ -251,6 +252,7 @@ async function handle(m){
     if (role !== 'guest' || pc) return;
     clearInterval(helloTimer);
     log('收到 offer，正在回 answer');
+    $('state').textContent = '收到 offer，正在回 answer…';
     pc = new RTCPeerConnection(ICE);
     pc.onconnectionstatechange = () => {
       log('connectionState: ' + pc.connectionState);
@@ -270,6 +272,7 @@ async function handle(m){
     await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
     remoteReady = true; flushIce();
     log('收到 answer');
+    $('state').textContent = '已收到 answer，正在建立连接…';
     armTimeout();
   } else if (m.t === 'ice' && m.c) {
     if (!pc) return;
@@ -354,7 +357,9 @@ $('copy').onclick = () => {
     'state=' + $('state').textContent,
     'rtt=' + $('rtt').textContent,
     'stats: ' + $('stats').textContent,
-    'ua: ' + navigator.userAgent
+    'ua: ' + navigator.userAgent,
+    'log:',
+    $('log').textContent.slice(0, 2500)
   ].join('\n');
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
     .then(() => log('诊断信息已复制到剪贴板'))
