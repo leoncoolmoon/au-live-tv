@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>P2P 连接测试 — AU Live TV</title>
+<style>
+:root{--bg:#f8fafc;--fg:#0f172a;--line:#e2e8f0;--card:#fff;--acc:#0ea5e9;--ok:#16a34a;--bad:#dc2626}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#f1f5f9;--line:#334155;--card:#1e293b}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:640px;margin:auto;padding:18px 16px 60px}
+h1{font-size:1.2rem;margin:.2rem 0}
+a{color:var(--acc)}
+p,li{font-size:.92rem}
+.lede{opacity:.75;margin:0 0 14px}
+button{font:inherit;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);cursor:pointer;min-height:46px}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+input{font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);width:100%;text-transform:uppercase;letter-spacing:.15em;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row input{flex:1;min-width:130px}
+.code{font-size:1.6rem;letter-spacing:.25em;font-weight:800}
+#state{margin:10px 0;font-size:.95rem;min-height:1.5em}
+.ok{color:var(--ok)} .bad{color:var(--bad)}
+#stats{font-size:.85rem;white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;display:none}
+#stats:not(:empty){display:block}
+#log{font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:200px;overflow:auto;color:#64748b}
+#roomcode{user-select:all}
+#rtt{font-weight:700;font-variant-numeric:tabular-nums}
+small.hint{opacity:.7;display:block;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>WebRTC P2P 连接测试</h1>
+<p class="lede">测试同一 Wi-Fi 下的两台设备能不能用 WebRTC 直接互连。只建 DataChannel，不传视频、不传音频、不需要麦克风权限。</p>
+
+<details>
+<summary>怎么测</summary>
+<ol>
+<li>两台设备连<strong>同一个 Wi-Fi</strong>（例如医院的访客 Wi-Fi）。</li>
+<li>第一台点「创建房间」，会显示一个 4 位房间码。</li>
+<li>第二台打开本页，输入这个房间码，点「加入」。</li>
+<li>两边都显示「已连接 ✓」，并看到候选类型是 <code>host ↔ host</code> → 这个 Wi-Fi 允许设备互连，P2P 可行。</li>
+</ol>
+<p>如果 20 秒内连不上，最可能的原因是 Wi-Fi 开了「设备隔离 / AP isolation」（公共场所常见），或者拦了 UDP。把底部日志截图即可判断。</p>
+</details>
+
+<div id="lobby">
+  <div class="row"><button id="host" class="primary">创建房间</button></div>
+  <div class="row"><input id="code" placeholder="房间码" maxlength="4" autocomplete="off" spellcheck="false"><button id="join">加入</button></div>
+</div>
+
+<div id="room" hidden>
+  <p style="margin:0">房间码：<span class="code" id="roomcode"></span></p>
+  <p id="hint" style="opacity:.75;font-size:.85rem;margin:4px 0"></p>
+  <div id="state"></div>
+  <p>往返延迟 RTT：<span id="rtt">—</span></p>
+  <div id="stats"></div>
+  <div class="row">
+    <button id="copy">复制诊断信息</button>
+    <button id="reset">重新开始</button>
+  </div>
+</div>
+
+<h3 style="font-size:.95rem;margin:22px 0 4px">本机信息</h3>
+<div id="caps" style="font-size:.8rem;opacity:.75;word-break:break-word"></div>
+
+<h3 style="font-size:.95rem;margin:18px 0 4px">日志</h3>
+<div id="log"></div>
+<p style="font-size:.78rem;opacity:.6">这个页面只在测试期间存在，不进主导航；测试页不需要登录，也不会保存任何东西。</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const PREFIX = 'autv-p2p-test/';
+
+let role = null, room = null, base = null, client = null, pc = null, dc = null;
+let remoteReady = false, iceQ = [], pingTimer = null, failTimer = null, connected = false;
+
+function log(m){
+  const d = document.createElement('div');
+  d.textContent = new Date().toLocaleTimeString() + '  ' + m;
+  $('log').prepend(d);
+  console.log(m);
+}
+
+// 本机信息
+(function(){
+  const c = navigator.connection || {};
+  $('caps').textContent = [
+    'RTCPeerConnection: ' + (typeof RTCPeerConnection),
+    '安全上下文: ' + isSecureContext,
+    '在线: ' + navigator.onLine,
+    '网络: ' + (c.effectiveType || '?') + (c.saveData ? ' (saveData)' : ''),
+    '浏览器: ' + navigator.userAgent
+  ].join('\n');
+})();
+
+function genCode(){
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const r = crypto.getRandomValues(new Uint8Array(4));
+  return [...r].map(x => a[x % a.length]).join('');
+}
+
+function openBroker(){
+  return new Promise(resolve => {
+    const urls = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+    let i = 0;
+    (function next(){
+      if (i >= urls.length) return resolve(null);
+      const url = urls[i++];
+      log('连接信令服务器 ' + url);
+      let c;
+      try {
+        c = mqtt.connect(url, { clientId: 'autv-p2p-' + Math.random().toString(16).slice(2, 10), connectTimeout: 9000, reconnectPeriod: 0, clean: true });
+      } catch (e) { return next(); }
+      let done = false;
+      const to = setTimeout(() => { if (done) return; done = true; try { c.end(true) } catch {} ; next(); }, 9500);
+      c.once('connect', () => { if (done) return; done = true; clearTimeout(to); resolve(c); });
+      c.once('error', () => { if (done) return; done = true; clearTimeout(to); try { c.end(true) } catch {} ; next(); });
+    })();
+  });
+}
+
+function bind(c){
+  client = c;
+  client.on('message', (topic, payload) => {
+    let m; try { m = JSON.parse(payload.toString()); } catch { return; }
+    if (!m || m.from === role) return;
+    handle(m).catch(e => log('handle error: ' + e.message));
+  });
+  client.subscribe(base + '/#', err => { if (err) log('订阅失败 ' + err); });
+}
+
+function pub(o){
+  if (client && client.connected) client.publish(base + '/' + role, JSON.stringify({ ...o, from: role }));
+}
+
+function armTimeout(){
+  clearTimeout(failTimer);
+  failTimer = setTimeout(() => {
+    if (!connected) {
+      $('state').innerHTML = '<b class="bad">20 秒内没有连上</b>';
+      log('超时：没有建立连接。常见原因：Wi-Fi 开了客户端隔离（AP isolation），或 UDP 被拦。');
+    }
+  }, 20000);
+}
+
+async function startHost(){
+  if (role) reset();
+  role = 'host'; room = genCode(); base = PREFIX + room;
+  $('lobby').hidden = true; $('room').hidden = false;
+  $('roomcode').textContent = room;
+  $('hint').textContent = '用另一台设备打开本页，输入这个房间码，点「加入」。';
+  $('state').textContent = '连接信令服务器…';
+  const c = await openBroker();
+  if (!c) { $('state').textContent = '信令服务器连不上（可能被这个网络拦了）'; log('两个信令服务器都连不上'); return; }
+  bind(c);
+  $('state').textContent = '等待另一台设备加入…';
+  pc = new RTCPeerConnection(ICE);
+  pc.onicecandidate = e => { if (e.candidate) pub({ t: 'ice', c: e.candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => {
+    log('connectionState: ' + pc.connectionState);
+    if (pc.connectionState === 'failed') $('state').innerHTML = '<b class="bad">连接失败</b> — 可能是设备隔离或 UDP 被拦';
+  };
+  dc = pc.createDataChannel('autv-test', { ordered: true });
+  wireDC(dc);
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  pub({ t: 'offer', sdp: offer.sdp });
+  log('已发出 offer，等待加入。房间码 ' + room);
+  armTimeout();
+}
+
+async function startJoin(){
+  const code = $('code').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)) { alert('请输入 4 位房间码'); return; }
+  if (role) reset();
+  role = 'guest'; room = code; base = PREFIX + room;
+  $('lobby').hidden = true; $('room').hidden = false;
+  $('roomcode').textContent = room;
+  $('hint').textContent = '正在等第一台设备发出 offer…';
+  $('state').textContent = '连接信令服务器…';
+  const c = await openBroker();
+  if (!c) { $('state').textContent = '信令服务器连不上（可能被这个网络拦了）'; log('两个信令服务器都连不上'); return; }
+  bind(c);
+  $('state').textContent = '等待第一台设备的 offer…';
+  log('已加入房间 ' + room + '，等待 offer');
+  armTimeout();
+}
+
+function flushIce(){
+  for (const c of iceQ.splice(0)) pc.addIceCandidate(c).catch(() => {});
+}
+
+async function handle(m){
+  if (m.t === 'offer') {
+    if (role !== 'guest' || pc) return;
+    log('收到 offer，正在回 answer');
+    pc = new RTCPeerConnection(ICE);
+    pc.onicecandidate = e => { if (e.candidate) pub({ t: 'ice', c: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => {
+      log('connectionState: ' + pc.connectionState);
+      if (pc.connectionState === 'failed') $('state').innerHTML = '<b class="bad">连接失败</b> — 可能是设备隔离或 UDP 被拦';
+    };
+    pc.ondatachannel = e => { dc = e.channel; wireDC(dc); };
+    await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+    remoteReady = true; flushIce();
+    const a = await pc.createAnswer();
+    await pc.setLocalDescription(a);
+    pub({ t: 'answer', sdp: a.sdp });
+    $('state').textContent = '已回复 answer，正在建立连接…';
+  } else if (m.t === 'answer') {
+    if (role !== 'host' || !pc) return;
+    await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+    remoteReady = true; flushIce();
+    log('收到 answer');
+  } else if (m.t === 'ice' && m.c) {
+    if (!pc) return;
+    if (remoteReady) pc.addIceCandidate(m.c).catch(() => {});
+    else iceQ.push(m.c);
+  }
+}
+
+function wireDC(ch){
+  dc = ch;
+  ch.onopen = () => {
+    connected = true; clearTimeout(failTimer);
+    $('state').innerHTML = '<b class="ok">已连接 ✓</b> DataChannel 已打开';
+    log('DataChannel open');
+    startPing();
+    setTimeout(showPath, 800);
+  };
+  ch.onclose = () => { connected = false; clearInterval(pingTimer); log('DataChannel closed'); };
+  ch.onmessage = e => {
+    const s = String(e.data);
+    if (s.startsWith('p:')) ch.send('q:' + s.slice(2));
+    else if (s.startsWith('q:')) {
+      const rtt = Math.round(performance.now() - Number(s.slice(2)));
+      $('rtt').textContent = rtt + ' ms';
+    } else log('收到: ' + s);
+  };
+}
+
+function startPing(){
+  clearInterval(pingTimer);
+  pingTimer = setInterval(() => {
+    if (dc && dc.readyState === 'open') { try { dc.send('p:' + performance.now()); } catch {} }
+  }, 1000);
+}
+
+async function showPath(){
+  if (!pc) return;
+  const s = await pc.getStats();
+  let best = null;
+  s.forEach(r => {
+    if (r.type === 'candidate-pair' && r.state === 'succeeded') {
+      if (!best || (r.bytesSent || 0) > (best.bytesSent || 0)) best = r;
+    }
+  });
+  if (!best) { $('stats').textContent = '没有读到可用的 candidate pair。'; return; }
+  const lc = s.get(best.localCandidateId), rc = s.get(best.remoteCandidateId);
+  const lt = lc ? lc.candidateType : '?', rt = rc ? rc.candidateType : '?';
+  let verdict;
+  if (lt === 'relay' || rt === 'relay') verdict = '⚠️ 经过 TURN 中继（不是直连）';
+  else if (lt === 'host' && rt === 'host') verdict = '✅ 同一局域网内直连（host ↔ host）——数据不出局域网';
+  else verdict = '✅ 直连成功（' + lt + ' ↔ ' + rt + '），没有经过 TURN 中继';
+  const addr = c => c ? (c.address || c.ip || '?') + ':' + (c.port || '?') + ' (' + (c.protocol || '') + ')' : '?';
+  $('stats').textContent = [
+    verdict,
+    '本地候选: ' + lt + '  ' + addr(lc),
+    '远端候选: ' + rt + '  ' + addr(rc),
+    '候选对: ' + best.state + (best.nominated ? ' nominated' : '')
+  ].join('\n');
+  log('路径判定: ' + verdict);
+}
+
+function reset(){
+  clearInterval(pingTimer); clearTimeout(failTimer);
+  if (dc) { try { dc.close(); } catch {} }
+  if (pc) { try { pc.close(); } catch {} }
+  if (client) { try { client.end(true); } catch {} }
+  pc = null; dc = null; client = null; role = null; room = null; base = null;
+  connected = false; remoteReady = false; iceQ = [];
+  $('stats').textContent = ''; $('state').textContent = ''; $('hint').textContent = '';
+  $('rtt').textContent = '—';
+  $('room').hidden = true; $('lobby').hidden = false;
+}
+
+$('host').onclick = () => { startHost().catch(e => log('host error: ' + e.message)); };
+$('join').onclick = () => { startJoin().catch(e => log('join error: ' + e.message)); };
+$('reset').onclick = reset;
+$('copy').onclick = () => {
+  const txt = [
+    'P2P test ' + new Date().toISOString(),
+    'role=' + role + ' room=' + room + ' connected=' + connected,
+    'state=' + $('state').textContent,
+    'rtt=' + $('rtt').textContent,
+    'stats: ' + $('stats').textContent,
+    'ua: ' + navigator.userAgent
+  ].join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+    .then(() => log('诊断信息已复制到剪贴板'))
+    .catch(() => log('复制失败，请手动截图'));
+};
+</script>
+</body>
+</html>

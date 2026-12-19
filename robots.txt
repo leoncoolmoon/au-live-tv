@@ -1,5 +1,6 @@
-User-agent: *
+﻿User-agent: *
 Allow: /
 
 # Poster generator and privacy page are not interesting to search engines
 Disallow: /qr.html
+Disallow: /p2p-test.html
