@@ -136,7 +136,7 @@ async function pub(o){
   try {
     const body = await packMsg({ ...o, from: role });
     const r = await fetch('https://ntfy.sh/' + sigTopic(), { method: 'POST', body, headers: { 'Content-Type': 'text/plain' } });
-    if (!r.ok) log('信令发送失败 HTTP ' + r.status);
+    if (!r.ok) log('信令发送失败 HTTP ' + r.status + (r.status === 429 ? '（ntfy 限流，等几秒再试）' : ''));
   } catch (e) { log('信令发送失败: ' + e.message); }
 }
 
@@ -209,10 +209,8 @@ async function startHost(){
   await pub({ t: 'offer', sdp: hostOffer });
   $('state').textContent = '等待另一台设备加入…';
   log('已发出 offer，等待加入。房间码 ' + room);
-  // ntfy 不保存历史消息：后加入的设备会发 hello，我们收到就重发；
-  // 另外每 2.5 秒主动重发一次直到连上。
-  clearInterval(offerTimer);
-  offerTimer = setInterval(() => { if (!connected && hostOffer) pub({ t: 'offer', sdp: hostOffer }); }, 2500);
+  // ntfy 不保存历史消息：后加入的设备会发一次 hello，我们收到就重发 offer。
+  // 公共 ntfy.sh 有 60 次突发 / 之后 1 次每 10 秒 的限流，所以绝不轮询。
 }
 
 async function startJoin(){
@@ -228,9 +226,9 @@ async function startJoin(){
   if (!ok) { $('state').textContent = '信令服务器连不上（ntfy.sh 走 HTTPS 443 仍被拦）'; log('ntfy.sh 连不上'); return; }
   $('state').textContent = '等待第一台设备的 offer…';
   log('已加入房间 ' + room + '，等待 offer');
-  clearInterval(helloTimer);
-  helloTimer = setInterval(() => { if (!pc) pub({ t: 'hello' }); else clearInterval(helloTimer); }, 1500);
-  pub({ t: 'hello' });
+  await pub({ t: 'hello' });
+  // 只补发一次，防止第一次丢；不做轮询（会触发 ntfy.sh 限流）。
+  helloTimer = setTimeout(() => { if (!pc) pub({ t: 'hello' }); }, 5000);
   armTimeout();
 }
 
