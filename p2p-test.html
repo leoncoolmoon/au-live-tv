@@ -72,13 +72,13 @@ small.hint{opacity:.7;display:block;margin-top:6px}
 <p style="font-size:.78rem;opacity:.6">这个页面只在测试期间存在，不进主导航；测试页不需要登录，也不会保存任何东西。</p>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 const PREFIX = 'autv-p2p-test/';
 
-let role = null, room = null, base = null, client = null, pc = null, dc = null;
+let role = null, room = null, base = null, pc = null, dc = null;
+let es = null, offerTimer = null, helloTimer = null, hostOffer = null;
 let remoteReady = false, iceQ = [], pingTimer = null, failTimer = null, connected = false;
 
 function log(m){
@@ -106,38 +106,60 @@ function genCode(){
   return [...r].map(x => a[x % a.length]).join('');
 }
 
-function openBroker(){
+/* ---------- signalling: ntfy.sh over ordinary HTTPS (port 443) ----------
+   The MQTT brokers on 8884/8084 were blocked on the test network, so this
+   uses ntfy's HTTP pub/sub instead. Rooms are random and messages are tiny. */
+
+function sigTopic(){ return 'autv-p2p-' + String(room).toLowerCase(); }
+
+async function packMsg(o){
+  const s = JSON.stringify(o);
+  if (typeof CompressionStream === 'undefined') return s;
+  try {
+    const gz = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    const b = new Uint8Array(gz); let bin = '';
+    for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+    return 'gz:' + btoa(bin);
+  } catch { return s; }
+}
+
+async function unpackMsg(s){
+  if (!s.startsWith('gz:')) return JSON.parse(s);
+  const bin = atob(s.slice(3));
+  const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  const out = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(out);
+}
+
+async function pub(o){
+  try {
+    const body = await packMsg({ ...o, from: role });
+    const r = await fetch('https://ntfy.sh/' + sigTopic(), { method: 'POST', body, headers: { 'Content-Type': 'text/plain' } });
+    if (!r.ok) log('信令发送失败 HTTP ' + r.status);
+  } catch (e) { log('信令发送失败: ' + e.message); }
+}
+
+function connectSignal(){
   return new Promise(resolve => {
-    const urls = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
-    let i = 0;
-    (function next(){
-      if (i >= urls.length) return resolve(null);
-      const url = urls[i++];
-      log('连接信令服务器 ' + url);
-      let c;
-      try {
-        c = mqtt.connect(url, { clientId: 'autv-p2p-' + Math.random().toString(16).slice(2, 10), connectTimeout: 9000, reconnectPeriod: 0, clean: true });
-      } catch (e) { return next(); }
-      let done = false;
-      const to = setTimeout(() => { if (done) return; done = true; try { c.end(true) } catch {} ; next(); }, 9500);
-      c.once('connect', () => { if (done) return; done = true; clearTimeout(to); resolve(c); });
-      c.once('error', () => { if (done) return; done = true; clearTimeout(to); try { c.end(true) } catch {} ; next(); });
-    })();
+    let done = false;
+    try { es = new EventSource('https://ntfy.sh/' + sigTopic() + '/sse'); } catch (e) { return resolve(false); }
+    const to = setTimeout(() => { if (!done) { done = true; try { es.close(); } catch {} ; es = null; resolve(false); } }, 10000);
+    es.onopen = () => { if (done) return; done = true; clearTimeout(to); resolve(true); };
+    es.onerror = () => {
+      if (!done) { done = true; clearTimeout(to); try { es.close(); } catch {} ; es = null; resolve(false); }
+      else log('信令连接中断（浏览器会自动重连）');
+    };
+    es.onmessage = ev => {
+      if (!ev.data) return;
+      let outer; try { outer = JSON.parse(ev.data); } catch { return; }
+      if (outer.event !== 'message' || !outer.message) return;
+      unpackMsg(outer.message).then(m => {
+        if (!m || m.from === role) return;
+        handle(m).catch(e => log('handle error: ' + e.message));
+      }).catch(() => {});
+    };
   });
-}
-
-function bind(c){
-  client = c;
-  client.on('message', (topic, payload) => {
-    let m; try { m = JSON.parse(payload.toString()); } catch { return; }
-    if (!m || m.from === role) return;
-    handle(m).catch(e => log('handle error: ' + e.message));
-  });
-  client.subscribe(base + '/#', err => { if (err) log('订阅失败 ' + err); });
-}
-
-function pub(o, retain){
-  if (client && client.connected) client.publish(base + '/' + role, JSON.stringify({ ...o, from: role }), { retain: !!retain });
 }
 
 // 等 ICE 收集完再把整个 SDP 一次发出去（非 trickle）。
@@ -169,9 +191,8 @@ async function startHost(){
   $('roomcode').textContent = room;
   $('hint').textContent = '用另一台设备打开本页，输入这个房间码，点「加入」。';
   $('state').textContent = '连接信令服务器…';
-  const c = await openBroker();
-  if (!c) { $('state').textContent = '信令服务器连不上（可能被这个网络拦了）'; log('两个信令服务器都连不上'); return; }
-  bind(c);
+  const ok = await connectSignal();
+  if (!ok) { $('state').textContent = '信令服务器连不上（ntfy.sh 走 HTTPS 443 仍被拦）'; log('ntfy.sh 连不上'); return; }
   $('state').textContent = '等待另一台设备加入…';
   pc = new RTCPeerConnection(ICE);
   pc.onconnectionstatechange = () => {
@@ -184,11 +205,14 @@ async function startHost(){
   await pc.setLocalDescription(offer);
   $('state').textContent = '正在收集候选地址…';
   await waitIce(pc);
-  // retain: 后加入的设备一订阅就能拿到这条 offer
-  pub({ t: 'offer', sdp: pc.localDescription.sdp }, true);
+  hostOffer = pc.localDescription.sdp;
+  await pub({ t: 'offer', sdp: hostOffer });
   $('state').textContent = '等待另一台设备加入…';
   log('已发出 offer，等待加入。房间码 ' + room);
-  armTimeout();
+  // ntfy 不保存历史消息：后加入的设备会发 hello，我们收到就重发；
+  // 另外每 2.5 秒主动重发一次直到连上。
+  clearInterval(offerTimer);
+  offerTimer = setInterval(() => { if (!connected && hostOffer) pub({ t: 'offer', sdp: hostOffer }); }, 2500);
 }
 
 async function startJoin(){
@@ -200,11 +224,13 @@ async function startJoin(){
   $('roomcode').textContent = room;
   $('hint').textContent = '正在等第一台设备发出 offer…';
   $('state').textContent = '连接信令服务器…';
-  const c = await openBroker();
-  if (!c) { $('state').textContent = '信令服务器连不上（可能被这个网络拦了）'; log('两个信令服务器都连不上'); return; }
-  bind(c);
+  const ok = await connectSignal();
+  if (!ok) { $('state').textContent = '信令服务器连不上（ntfy.sh 走 HTTPS 443 仍被拦）'; log('ntfy.sh 连不上'); return; }
   $('state').textContent = '等待第一台设备的 offer…';
   log('已加入房间 ' + room + '，等待 offer');
+  clearInterval(helloTimer);
+  helloTimer = setInterval(() => { if (!pc) pub({ t: 'hello' }); else clearInterval(helloTimer); }, 1500);
+  pub({ t: 'hello' });
   armTimeout();
 }
 
@@ -213,8 +239,17 @@ function flushIce(){
 }
 
 async function handle(m){
+  if (m.t === 'hello') {
+    if (role === 'host' && hostOffer && !connected) {
+      log('对方已进入房间，重发 offer');
+      await pub({ t: 'offer', sdp: hostOffer });
+      armTimeout();
+    }
+    return;
+  }
   if (m.t === 'offer') {
     if (role !== 'guest' || pc) return;
+    clearInterval(helloTimer);
     log('收到 offer，正在回 answer');
     pc = new RTCPeerConnection(ICE);
     pc.onconnectionstatechange = () => {
@@ -229,11 +264,13 @@ async function handle(m){
     await waitIce(pc);
     pub({ t: 'answer', sdp: pc.localDescription.sdp });
     $('state').textContent = '已回复 answer，正在建立连接…';
+    armTimeout();
   } else if (m.t === 'answer') {
     if (role !== 'host' || !pc) return;
     await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
     remoteReady = true; flushIce();
     log('收到 answer');
+    armTimeout();
   } else if (m.t === 'ice' && m.c) {
     if (!pc) return;
     if (remoteReady) pc.addIceCandidate(m.c).catch(() => {});
@@ -245,6 +282,7 @@ function wireDC(ch){
   dc = ch;
   ch.onopen = () => {
     connected = true; clearTimeout(failTimer);
+    clearInterval(offerTimer); clearInterval(helloTimer);
     $('state').innerHTML = '<b class="ok">已连接 ✓</b> DataChannel 已打开';
     log('DataChannel open');
     startPing();
@@ -295,11 +333,11 @@ async function showPath(){
 }
 
 function reset(){
-  clearInterval(pingTimer); clearTimeout(failTimer);
+  clearInterval(pingTimer); clearInterval(offerTimer); clearInterval(helloTimer); clearTimeout(failTimer);
   if (dc) { try { dc.close(); } catch {} }
   if (pc) { try { pc.close(); } catch {} }
-  if (client) { try { client.end(true); } catch {} }
-  pc = null; dc = null; client = null; role = null; room = null; base = null;
+  if (es) { try { es.close(); } catch {} }
+  pc = null; dc = null; es = null; role = null; room = null; base = null; hostOffer = null;
   connected = false; remoteReady = false; iceQ = [];
   $('stats').textContent = ''; $('state').textContent = ''; $('hint').textContent = '';
   $('rtt').textContent = '—';
