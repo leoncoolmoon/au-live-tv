@@ -136,8 +136,20 @@ function bind(c){
   client.subscribe(base + '/#', err => { if (err) log('订阅失败 ' + err); });
 }
 
-function pub(o){
-  if (client && client.connected) client.publish(base + '/' + role, JSON.stringify({ ...o, from: role }));
+function pub(o, retain){
+  if (client && client.connected) client.publish(base + '/' + role, JSON.stringify({ ...o, from: role }), { retain: !!retain });
+}
+
+// 等 ICE 收集完再把整个 SDP 一次发出去（非 trickle）。
+// 否则先到的 offer 会让后加入的设备收不到已发出的 candidate。
+function waitIce(p){
+  return new Promise(res => {
+    if (p.iceGatheringState === 'complete') return res();
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(t); res(); } };
+    const t = setTimeout(finish, 2500);
+    p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') finish(); });
+  });
 }
 
 function armTimeout(){
@@ -162,7 +174,6 @@ async function startHost(){
   bind(c);
   $('state').textContent = '等待另一台设备加入…';
   pc = new RTCPeerConnection(ICE);
-  pc.onicecandidate = e => { if (e.candidate) pub({ t: 'ice', c: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => {
     log('connectionState: ' + pc.connectionState);
     if (pc.connectionState === 'failed') $('state').innerHTML = '<b class="bad">连接失败</b> — 可能是设备隔离或 UDP 被拦';
@@ -171,7 +182,11 @@ async function startHost(){
   wireDC(dc);
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
-  pub({ t: 'offer', sdp: offer.sdp });
+  $('state').textContent = '正在收集候选地址…';
+  await waitIce(pc);
+  // retain: 后加入的设备一订阅就能拿到这条 offer
+  pub({ t: 'offer', sdp: pc.localDescription.sdp }, true);
+  $('state').textContent = '等待另一台设备加入…';
   log('已发出 offer，等待加入。房间码 ' + room);
   armTimeout();
 }
@@ -202,7 +217,6 @@ async function handle(m){
     if (role !== 'guest' || pc) return;
     log('收到 offer，正在回 answer');
     pc = new RTCPeerConnection(ICE);
-    pc.onicecandidate = e => { if (e.candidate) pub({ t: 'ice', c: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => {
       log('connectionState: ' + pc.connectionState);
       if (pc.connectionState === 'failed') $('state').innerHTML = '<b class="bad">连接失败</b> — 可能是设备隔离或 UDP 被拦';
@@ -212,7 +226,8 @@ async function handle(m){
     remoteReady = true; flushIce();
     const a = await pc.createAnswer();
     await pc.setLocalDescription(a);
-    pub({ t: 'answer', sdp: a.sdp });
+    await waitIce(pc);
+    pub({ t: 'answer', sdp: pc.localDescription.sdp });
     $('state').textContent = '已回复 answer，正在建立连接…';
   } else if (m.t === 'answer') {
     if (role !== 'host' || !pc) return;
