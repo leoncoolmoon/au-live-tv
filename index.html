@@ -239,7 +239,7 @@ footer a{color:inherit}
 </ul>
 
 <h3>Adding your own playlist</h3>
-<p>Press the <b>gear button</b> (top right) to switch the channel list into edit mode. The top row appears above the list: type an <code>https://</code> link to an M3U or M3U8 playlist you are allowed to use and press <b>+</b> to add it. Every playlist and channel then shows a checkbox and a bin: tick the ones you want, then use the bottom row to <b>select all</b>, <b>delete the selected items</b>, or press <b>X</b> to leave edit mode. Added playlists, removed playlists and removed channels are kept in this browser only and are never uploaded anywhere. The default channel (ABC News) is hidden in edit mode and cannot be removed. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
+<p>Press the <b>gear button</b> (top right) to switch the channel list into edit mode. The top row appears above the list: type an <code>https://</code> link to an M3U or M3U8 playlist you are allowed to use and press <b>+</b> to add it. Every playlist and channel then shows a checkbox and a bin: tick the ones you want, then use the bottom row to <b>select all</b>, <b>delete the selected items</b>, or press <b>X</b> to leave edit mode. Added playlists, removed playlists and removed channels are kept in this browser only and are never uploaded anywhere. The built-in <code>channels.json</code> playlist is hidden in edit mode and cannot be removed. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
 
 <h3>Where the channel list comes from</h3>
 <p>The built-in list is a snapshot of public community projects (iptv-org and Free-TV/IPTV), which index streams that broadcasters publish openly. Each entry was tested for a working video stream and cross-origin access before it was added; dead, geo-blocked and DRM-protected entries were dropped. This site hosts no video, runs no server, and stores no accounts. Every stream is played directly from the broadcaster's own servers to your device.</p>
@@ -700,15 +700,12 @@ function isDefaultChannel(c){
   return !!CFG.defaultKey && keyOf(c).toLowerCase() === String(CFG.defaultKey).toLowerCase();
 }
 
-function isProtected(c){
-  return managing && isDefaultChannel(c);
-}
-
 function manageableIds(){
   const ids = [];
   for (const r of buildRoots()) {
+    if (managing && r.id === 'builtin') continue;
     ids.push('r:' + r.id);
-    for (const c of r.channels) if (!isProtected(c)) ids.push('c:' + c.url);
+    for (const c of r.channels) ids.push('c:' + c.url);
   }
   return ids;
 }
@@ -743,10 +740,10 @@ function render(){
   const filtering = !!q || grp !== 'All';
 
   for (const root of buildRoots()) {
+    if (managing && root.id === 'builtin') continue;   // channels.json stays hidden while editing
     const inGroup = grp === 'All' ? root.channels : root.channels.filter(c => (c.group || 'Other') === grp);
-    let kids = q ? inGroup.filter(c => c.name.toLowerCase().includes(q)) : inGroup;
-    if (managing) kids = kids.filter(c => !isProtected(c));
-    if ((filtering || managing) && !kids.length) continue;
+    const kids = q ? inGroup.filter(c => c.name.toLowerCase().includes(q)) : inGroup;
+    if (filtering && !kids.length) continue;
     total += kids.length;
 
     const open = managing ? true : (q ? true : rootOpen[root.id] !== false);
@@ -816,7 +813,7 @@ function render(){
   if (!total) {
     const empty = document.createElement('li');
     empty.className = 'empty';
-    empty.textContent = q ? 'No channels match your search.' : curGroup !== 'All' ? 'No channels in this group.' : 'No channels loaded.';
+    empty.textContent = managing ? 'No custom playlists yet — add one above.' : q ? 'No channels match your search.' : curGroup !== 'All' ? 'No channels in this group.' : 'No channels loaded.';
     list.append(empty);
   }
 
