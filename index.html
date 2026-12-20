@@ -18,15 +18,18 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#f1f5f9;--card:#1e293b;--line:#334155}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:none;margin:auto;padding:12px}
+html{-webkit-text-size-adjust:100%;height:100%}
+body{margin:0;height:100dvh;overflow:hidden;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{height:100%;max-width:none;margin:auto;padding:clamp(6px,1.2vh,14px) 12px;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
 h1{font-size:1.15rem;margin:.2rem 0 .1rem}
 h1 .tgl{font:inherit;font-weight:700;line-height:1.25;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px 10px;margin:0 1px;min-height:0;opacity:1;cursor:pointer;vertical-align:baseline}
 h1 .tgl:hover{border-color:var(--acc)}
 h1 .tgl.on{background:var(--acc);border-color:var(--acc);color:#fff}
-#inst{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:10px;flex:none}
+#inst,#help{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:10px;flex:none}
+#help{font-weight:700;font-size:1.05rem;line-height:1}
+.topbtns{display:flex;gap:8px;align-items:center;flex:none}
 .lede{margin:0 0 8px;font-size:.85rem;opacity:.7}
 
 /* ---------- player ---------- */
@@ -73,14 +76,18 @@ button{cursor:pointer;min-height:44px}
 .grid li.more{text-align:center;opacity:.75;cursor:pointer}
 .grid small{display:block;opacity:.65;font-size:.75rem}
 audio{width:100%}
-.tvwrap{display:flex;gap:12px;align-items:flex-start}
-#drawer{width:300px;flex:none;position:sticky;top:8px;height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;min-height:0}
+.tvwrap{display:flex;gap:12px;align-items:stretch;flex:1;min-height:0}
+#drawer{width:300px;flex:none;display:flex;flex-direction:column;min-height:0;height:100%;position:relative}
 #list,#rlist{grid-template-columns:1fr;overflow-y:auto;overscroll-behavior:contain;min-height:0;margin:0}
-#list{flex:1}#rlist{max-height:60dvh}
-.player{flex:1;min-width:0;position:sticky;top:8px}
+#list{flex:1}#rlist{max-height:52dvh}
+.player{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.stage video{width:100%;height:100%;max-height:100%;object-fit:contain}
+#radio{flex:1;min-height:0;overflow-y:auto}
 #menu,#scrim{display:none}
 @media (max-width:800px){
-  .tvwrap{display:block}
+  .tvwrap{display:block;overflow-y:auto;scrollbar-width:none}
+  .tvwrap::-webkit-scrollbar{display:none}
   #drawer{position:fixed;z-index:20;top:0;left:0;bottom:0;height:auto;max-height:none;width:min(86vw,330px);
     padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);
     background:var(--bg);box-shadow:4px 0 20px #0005;transform:translateX(-105%);transition:transform .25s}
@@ -88,19 +95,25 @@ audio{width:100%}
   #scrim{display:block;position:fixed;inset:0;z-index:19;background:#0007;opacity:0;pointer-events:none;transition:opacity .25s}
   #scrim.on{opacity:1;pointer-events:auto}
   #menu{display:inline-block;margin-bottom:8px}
-  .player{top:env(safe-area-inset-top);z-index:5;background:var(--bg);padding-bottom:4px}
+  .player{display:block;flex:none}
+  .stage{display:block;flex:none}
+  .stage video{width:100%;height:auto;aspect-ratio:16/9}
 }
-details.guide{max-width:960px;margin:18px auto 0;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
-details.guide summary{cursor:pointer;font-weight:600;min-height:32px}
-details.guide h3{font-size:.95rem;margin:14px 0 4px}
-details.guide p,details.guide li{font-size:.88rem;line-height:1.6;opacity:.85}
-details.guide ul{padding-left:18px}
+dialog#helpDlg{width:min(760px,92vw);max-width:92vw;max-height:86dvh;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);overflow:hidden}
+dialog#helpDlg::backdrop{background:rgba(0,0,0,.55)}
+.dlgTop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dlgTop b{font-size:.98rem}
+#helpClose{width:40px;height:40px;min-height:40px;padding:0;border-radius:8px;flex:none}
+.dlgBody{overflow-y:auto;max-height:calc(86dvh - 62px);padding:2px 16px 16px}
+#helpDlg h3{font-size:.95rem;margin:14px 0 4px}
+#helpDlg p,#helpDlg li{font-size:.88rem;line-height:1.6;opacity:.85}
+#helpDlg ul{padding-left:18px}
 footer{font-size:.78rem;opacity:.7;margin:22px 0 8px;line-height:1.6}
 footer a{color:inherit}
 
 /* ---------- wide screens: use the width, keep the list manageable ---------- */
 @media (min-width:1100px){
-  main{padding:14px 16px}
+  main{padding:clamp(6px,1.2vh,14px) 16px}
   h1{font-size:1.4rem}
   .lede{font-size:.9rem}
   #drawer{width:420px}
@@ -113,9 +126,12 @@ footer a{color:inherit}
 <main>
 <div class="topbar">
   <h1>AU Live <button class="tgl on" data-t="tv">TV</button> &amp; <button class="tgl" data-t="radio">Radio</button></h1>
-  <button id="inst" hidden aria-label="Install app" title="Install app">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-  </button>
+  <div class="topbtns">
+    <button id="help" type="button" aria-label="Help" title="Help">?</button>
+    <button id="inst" hidden aria-label="Install app" title="Install app">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+    </button>
+  </div>
 </div>
 <p class="lede">Free-to-air TV on your phone. No app, no sign-up.</p>
 
@@ -151,8 +167,12 @@ footer a{color:inherit}
   <p style="font-size:.85rem;opacity:.8">Radio streams directly from each station's own server. Please support them.</p>
 </section>
 
-<details class="guide">
-<summary>Help — why a channel won't play, and how this works</summary>
+<dialog id="helpDlg" aria-label="Help">
+  <div class="dlgTop">
+    <b>Help — why a channel won't play, and how this works</b>
+    <button id="helpClose" type="button" aria-label="Close help" title="Close">✕</button>
+  </div>
+  <div class="dlgBody">
 
 <h3>Tap once, then turn the sound on</h3>
 <p>Phones block video from starting with sound, so the player starts muted and shows a “Tap for sound” button. That is one tap, not a bug. If the picture does not start at all, press the big play button in the middle of the screen.</p>
@@ -176,13 +196,13 @@ footer a{color:inherit}
 
 <h3>Privacy</h3>
 <p>No account, no analytics, no tracking pixels. Your playlist and last channel stay in this browser's local storage. If advertising is enabled, the ad partner may set its own cookies — see the privacy page for details.</p>
-</details>
-
 <footer>
 Plays only streams that are lawfully available to you. This site hosts no content and is not affiliated with any broadcaster.
 Ads are labelled “Ad” and appear only while a channel is loading or buffering, never during playback. Some links are affiliate links and we may earn a commission at no extra cost to you.
 <a href="privacy.html">Privacy</a> · <a href="qr.html">Poster codes</a>
 </footer>
+  </div>
+</dialog>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
@@ -674,6 +694,12 @@ au.addEventListener('play', () => v.pause());
 let dp;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; $('inst').hidden = false });
 $('inst').onclick = () => dp && dp.prompt();
+
+const helpDlg = $('helpDlg');
+$('help').onclick = () => { if (helpDlg.showModal) helpDlg.showModal(); else helpDlg.setAttribute('open', '') };
+$('helpClose').onclick = () => helpDlg.close();
+helpDlg.addEventListener('click', e => { if (e.target === helpDlg) helpDlg.close() });
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
 /* ============================================================
