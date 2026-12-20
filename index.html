@@ -67,6 +67,9 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:bl
 input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
 button{cursor:pointer;min-height:44px}
 #bar{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}#bar input{flex:1;min-width:140px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px;margin:0 0 4px;flex:none;max-height:33dvh;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start;scrollbar-width:thin}
+.chips button{white-space:nowrap;padding:5px 10px;min-height:32px;border-radius:6px;font-size:.78rem;flex:none}
+.chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 /* ---------- channel tree: playlist files (level 1) → channels (level 2) ---------- */
 #list.tree{list-style:none;padding:0}
 .tree .root{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
@@ -160,6 +163,7 @@ footer a{color:inherit}
     <div id="bar">
       <input id="q" placeholder="Search channels" autocomplete="off" enterkeyhint="search">
     </div>
+    <div id="chips" class="chips"></div>
     <ul id="list" class="tree"></ul>
   </aside>
   <div id="scrim"></div>
@@ -267,6 +271,7 @@ const PAGE = 80;
 let qTimer = 0;
 const rootShown = {};     // per-file pagination: how many channels are revealed
 const rootOpen = {};      // per-file collapse state (undefined = open)
+let curGroup = 'All';     // group chip currently selected
 
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch { return null } },
@@ -465,6 +470,7 @@ async function fetchList(){
 async function loadChannels(){
   try { chans = await (await fetch('channels.json', {cache:'no-cache'})).json() } catch { chans = [] }
   render();
+  renderChips();
 
   if (CFG.mergeRemote) {
     const body = await fetchList();
@@ -473,6 +479,7 @@ async function loadChannels(){
       const seen = new Set(chans.map(c => c.url));
       for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
       render();
+      renderChips();
     }
   }
 
@@ -602,6 +609,30 @@ function buildRoots(){
   return roots;
 }
 
+function renderChips(){
+  const host = $('chips'); if (!host) return;
+  const counts = {};
+  chans.forEach(c => { const g = c.group || 'Other'; counts[g] = (counts[g] || 0) + 1 });
+  const groups = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  if (curGroup !== 'All' && !counts[curGroup]) curGroup = 'All';
+  host.innerHTML = '';
+  ['All', ...groups].forEach(g => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = g === 'All' ? 'All ' + chans.length : g;
+    if (g === curGroup) btn.className = 'on';
+    btn.onclick = () => {
+      curGroup = g;
+      for (const b of host.children) b.classList.toggle('on', b === btn);
+      for (const k in rootShown) delete rootShown[k];
+      if (g !== 'All') { rootOpen.builtin = true; rootOpen.user = true; }
+      render();
+      $('list').scrollTop = 0;
+    };
+    host.append(btn);
+  });
+}
+
 function render(){
   const q = $('q').value.trim().toLowerCase();
   const list = $('list');
@@ -609,10 +640,12 @@ function render(){
   list.innerHTML = '';
   const frag = document.createDocumentFragment();
   let total = 0;
+  const filtering = !!q || curGroup !== 'All';
 
   for (const root of buildRoots()) {
-    const kids = q ? root.channels.filter(c => c.name.toLowerCase().includes(q)) : root.channels;
-    if (q && !kids.length) continue;
+    const inGroup = curGroup === 'All' ? root.channels : root.channels.filter(c => (c.group || 'Other') === curGroup);
+    const kids = q ? inGroup.filter(c => c.name.toLowerCase().includes(q)) : inGroup;
+    if (filtering && !kids.length) continue;
     total += kids.length;
 
     const open = q ? true : rootOpen[root.id] !== false;
@@ -626,12 +659,12 @@ function render(){
     row.title = root.file;
     const chev = document.createElement('span'); chev.className = 'chev'; chev.textContent = '▸';
     const fn = document.createElement('span'); fn.className = 'fname'; fn.textContent = root.file;
-    const cnt = document.createElement('span'); cnt.className = 'fcount'; cnt.textContent = root.channels.length;
+    const cnt = document.createElement('span'); cnt.className = 'fcount'; cnt.textContent = filtering ? kids.length : root.channels.length;
     row.append(chev, fn, cnt);
     row.onclick = () => { rootOpen[root.id] = !(rootOpen[root.id] !== false); render() };
 
     const ul = document.createElement('ul'); ul.className = 'children';
-    const limit = q ? kids.length : Math.min(kids.length, rootShown[root.id] || PAGE);
+    const limit = filtering ? kids.length : Math.min(kids.length, rootShown[root.id] || PAGE);
     kids.slice(0, limit).forEach(c => {
       const ci = document.createElement('li');
       ci.className = 'child';
@@ -658,7 +691,7 @@ function render(){
   if (!total) {
     const empty = document.createElement('li');
     empty.className = 'empty';
-    empty.textContent = q ? 'No channels match your search.' : 'No channels loaded.';
+    empty.textContent = q ? 'No channels match your search.' : curGroup !== 'All' ? 'No channels in this group.' : 'No channels loaded.';
     list.append(empty);
   }
 
@@ -705,6 +738,7 @@ function removeUserPlaylist(){
   delete rootOpen.user;
   chans = chans.filter(c => !c.ext);
   render();
+  renderChips();
   $('err').textContent = 'Playlist removed.';
 }
 
@@ -729,6 +763,7 @@ async function loadUserPlaylist(){
     for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
     for (const k in rootShown) delete rootShown[k];
     render();
+    renderChips();
   } catch {
     $('err').textContent = 'Playlist failed to load (CORS or network).';
   }
