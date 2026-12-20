@@ -68,6 +68,9 @@ input,button{font:inherit;color:var(--fg);background:var(--card);border:1px soli
 button{cursor:pointer;min-height:44px}
 #bar{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}#bar input{flex:1;min-width:140px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px;margin:0 0 4px;flex:none;max-height:33dvh;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start;scrollbar-width:thin}
+.chips-resize{flex:none;height:18px;margin:-8px 0 2px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;user-select:none}
+.chips-resize span{display:block;width:46px;height:4px;border-radius:2px;background:var(--line);transition:background .15s}
+.chips-resize:hover span,.chips-resize:active span{background:var(--acc)}
 .chips button{white-space:nowrap;padding:5px 10px;min-height:32px;border-radius:6px;font-size:.78rem;flex:none}
 .chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 /* ---------- channel tree: playlist files (level 1) → channels (level 2) ---------- */
@@ -135,7 +138,7 @@ dialog#helpDlg::backdrop{background:rgba(0,0,0,.55)}
 .sel.on{border-color:var(--acc);color:var(--acc)}
 #manExit{margin-left:auto;color:#dc2626;border-color:#dc2626}
 #manExit:hover{background:rgba(220,38,38,.08)}
-body.managing #bar,body.managing #chips{display:none}
+body.managing #bar{display:none}
 #helpDlg h3{font-size:.95rem;margin:14px 0 4px}
 #helpDlg p,#helpDlg li{font-size:.88rem;line-height:1.6;opacity:.85}
 #helpDlg ul{padding-left:18px}
@@ -195,6 +198,7 @@ footer a{color:inherit}
       <div id="manMsg" class="err"></div>
     </div>
     <div id="chips" class="chips"></div>
+    <div id="chipResize" class="chips-resize" role="separator" aria-orientation="horizontal" aria-label="Resize filter area" title="Drag to resize · double-click to reset"><span></span></div>
     <ul id="list" class="tree"></ul>
   </aside>
   <div id="scrim"></div>
@@ -239,7 +243,7 @@ footer a{color:inherit}
 </ul>
 
 <h3>Adding your own playlist</h3>
-<p>Press the <b>gear button</b> (top right) to switch the channel list into edit mode. The top row appears above the list: type an <code>https://</code> link to an M3U or M3U8 playlist you are allowed to use and press <b>+</b> to add it. Every playlist and channel then shows a checkbox and a bin: tick the ones you want, then use the bottom row to <b>select all</b>, <b>delete the selected items</b>, or press <b>X</b> to leave edit mode. Added playlists, removed playlists and removed channels are kept in this browser only and are never uploaded anywhere. The built-in <code>channels.json</code> playlist is hidden in edit mode and cannot be removed. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
+<p>Press the <b>gear button</b> (top right) to switch the channel list into edit mode. The top row appears above the list: type an <code>https://</code> link to an M3U or M3U8 playlist you are allowed to use and press <b>+</b> to add it. Every playlist and channel then shows a checkbox and a bin: tick the ones you want, then use the bottom row to <b>select all</b>, <b>delete the selected items</b>, or press <b>X</b> to leave edit mode. Added playlists, removed playlists and removed channels are kept in this browser only and are never uploaded anywhere. The built-in <code>channels.json</code> playlist is hidden in edit mode and cannot be removed. The category chips also work in edit mode: pick a group to work on just that group, and select all then means only the visible channels, never the playlist file. Drag the bar under the chips to change the filter area height. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
 
 <h3>Where the channel list comes from</h3>
 <p>The built-in list is a snapshot of public community projects (iptv-org and Free-TV/IPTV), which index streams that broadcasters publish openly. Each entry was tested for a working video stream and cross-origin access before it was added; dead, geo-blocked and DRM-protected entries were dropped. This site hosts no video, runs no server, and stores no accounts. Every stream is played directly from the broadcaster's own servers to your device.</p>
@@ -311,13 +315,16 @@ let hideBuiltin = store.get('hideBuiltin') === '1';
 })();
 let managing = false;
 let selected = new Set();
+let visibleIds = [];       // ids of the items currently on screen while editing
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('.tgl').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tgl').forEach(x => x.classList.toggle('on', x === b));
-  $('tv').hidden = b.dataset.t !== 'tv';
-  $('radio').hidden = b.dataset.t !== 'radio';
-  if (b.dataset.t === 'radio') { v.pause(); openD(false); } else { au.pause(); }
+  const radio = b.dataset.t === 'radio';
+  $('tv').hidden = radio;
+  $('radio').hidden = !radio;
+  $('settings').hidden = radio;              // playlist editing only applies to the TV list
+  if (radio) { v.pause(); openD(false); if (managing) setManaging(false); } else { au.pause(); }
 });
 
 /* ============================================================
@@ -645,15 +652,16 @@ function buildRoots(){
 
 function renderChips(){
   const host = $('chips'); if (!host) return;
+  const pool = managing ? chans.filter(c => c.ext) : chans;
   const counts = {};
-  chans.forEach(c => { const g = c.group || 'Other'; counts[g] = (counts[g] || 0) + 1 });
+  pool.forEach(c => { const g = c.group || 'Other'; counts[g] = (counts[g] || 0) + 1 });
   const groups = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
   if (curGroup !== 'All' && !counts[curGroup]) curGroup = 'All';
   host.innerHTML = '';
   ['All', ...groups].forEach(g => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = g === 'All' ? 'All ' + chans.length : g;
+    btn.textContent = g === 'All' ? 'All ' + pool.length : g;
     if (g === curGroup) btn.className = 'on';
     btn.onclick = () => {
       curGroup = g;
@@ -700,16 +708,6 @@ function isDefaultChannel(c){
   return !!CFG.defaultKey && keyOf(c).toLowerCase() === String(CFG.defaultKey).toLowerCase();
 }
 
-function manageableIds(){
-  const ids = [];
-  for (const r of buildRoots()) {
-    if (managing && r.id === 'builtin') continue;
-    ids.push('r:' + r.id);
-    for (const c of r.channels) ids.push('c:' + c.url);
-  }
-  return ids;
-}
-
 function syncSelection(){
   // Update classes in place — a selection change never rebuilds the list.
   for (const b of $('list').querySelectorAll('.sel')) {
@@ -717,7 +715,7 @@ function syncSelection(){
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
-  const ids = manageableIds();
+  const ids = selectAllIds();
   const all = ids.length > 0 && ids.every(id => selected.has(id));
   $('selAll').classList.toggle('on', all);
   $('selAll').setAttribute('aria-pressed', all ? 'true' : 'false');
@@ -728,15 +726,22 @@ function toggleSel(id){
   syncSelection();
 }
 
+function selectAllIds(){
+  // With a group filter active, "select all" means the visible channels only —
+  // never the playlist file rows, so one tap cannot wipe a whole playlist.
+  return (managing && curGroup !== 'All') ? visibleIds.filter(id => id.startsWith('c:')) : visibleIds;
+}
+
 function render(){
   const q = managing ? '' : $('q').value.trim().toLowerCase();
-  const grp = managing ? 'All' : curGroup;
+  const grp = curGroup;
   const list = $('list');
   const keep = list.scrollTop;
   list.innerHTML = '';
   list.classList.toggle('manage', managing);
   const frag = document.createDocumentFragment();
   let total = 0;
+  let vids = [];
   const filtering = !!q || grp !== 'All';
 
   for (const root of buildRoots()) {
@@ -745,6 +750,7 @@ function render(){
     const kids = q ? inGroup.filter(c => c.name.toLowerCase().includes(q)) : inGroup;
     if (filtering && !kids.length) continue;
     total += kids.length;
+    if (managing) vids.push('r:' + root.id);
 
     const open = managing ? true : (q ? true : rootOpen[root.id] !== false);
     const li = document.createElement('li');
@@ -780,6 +786,7 @@ function render(){
       const ci = document.createElement('li');
       ci.className = 'child';
       ci.dataset.key = keyOf(c);
+      if (managing) vids.push('c:' + c.url);
 
       if (managing) ci.append(selBtn('c:' + c.url));
 
@@ -813,7 +820,9 @@ function render(){
   if (!total) {
     const empty = document.createElement('li');
     empty.className = 'empty';
-    empty.textContent = managing ? 'No custom playlists yet — add one above.' : q ? 'No channels match your search.' : curGroup !== 'All' ? 'No channels in this group.' : 'No channels loaded.';
+    empty.textContent = managing
+      ? (curGroup !== 'All' ? 'No channels in this group.' : 'No custom playlists yet — add one above.')
+      : q ? 'No channels match your search.' : curGroup !== 'All' ? 'No channels in this group.' : 'No channels loaded.';
     list.append(empty);
   }
 
@@ -822,12 +831,47 @@ function render(){
     if (on) on.classList.add('on');
   }
 
+  visibleIds = vids;
   syncSelection();
 
   list.scrollTop = keep;
 }
 
 $('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { for (const k in rootShown) delete rootShown[k]; render() }, 150) };
+
+/* drag the handle under the filter chips to resize the filter area (remembered) */
+(function chipResize(){
+  const box = $('chips'), rz = $('chipResize');
+  if (!box || !rz) return;
+  const saved = parseFloat(store.get('chipsH') || '');
+  if (saved > 0) { box.style.maxHeight = 'none'; box.style.height = saved + 'px' }
+  let startY = 0, startH = 0, dragging = false;
+  rz.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    dragging = true; startY = e.clientY; startH = box.getBoundingClientRect().height;
+    try { rz.setPointerCapture(e.pointerId) } catch {}
+    e.preventDefault();
+  });
+  rz.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const max = Math.max(60, window.innerHeight * 0.55);
+    const h = Math.max(28, Math.min(max, startH + (e.clientY - startY)));
+    box.style.maxHeight = 'none';
+    box.style.height = h + 'px';
+  });
+  function end(){
+    if (!dragging) return;
+    dragging = false;
+    store.set('chipsH', String(Math.round(box.getBoundingClientRect().height)));
+  }
+  rz.addEventListener('pointerup', end);
+  rz.addEventListener('pointercancel', end);
+  rz.addEventListener('lostpointercapture', end);
+  rz.addEventListener('dblclick', () => {
+    box.style.height = ''; box.style.maxHeight = '';
+    store.del('chipsH');
+  });
+})();
 
 const dr = $('drawer'), sc = $('scrim');
 function openD(o){
@@ -864,6 +908,7 @@ function setManaging(on){
   $('manMsg').textContent = '';
   if (on) { for (const k in rootShown) delete rootShown[k]; }
   render();
+  renderChips();
   if (on) openD(true);
 }
 
@@ -891,7 +936,7 @@ $('settings').onclick = () => setManaging(!managing);
 $('manExit').onclick = () => setManaging(false);
 
 $('selAll').onclick = () => {
-  const ids = manageableIds();
+  const ids = selectAllIds();
   const all = ids.length > 0 && ids.every(id => selected.has(id));
   if (all) selected.clear(); else ids.forEach(id => selected.add(id));
   syncSelection();
