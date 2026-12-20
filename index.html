@@ -81,7 +81,8 @@ button{cursor:pointer;min-height:44px}
 .tree .fcount{margin-left:auto;flex:none;font-size:.72rem;opacity:.55}
 .tree .children{display:none;list-style:none;margin:0;padding:4px 6px 6px;border-top:1px solid var(--line)}
 .tree .root.open>.children{display:block}
-.tree .child{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:8px 10px 8px 16px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.tree .child{display:flex;align-items:center;gap:8px;justify-content:center;min-height:44px;padding:8px 10px 8px 16px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.tree .ctext{display:flex;flex-direction:column;min-width:0;flex:1}
 .tree .child:hover{background:rgba(14,165,233,.07)}
 .tree .child.on{border-color:var(--acc);outline:2px solid var(--acc)}
 .tree .child b{font-weight:600;font-size:.88rem}
@@ -121,10 +122,18 @@ dialog#helpDlg{width:min(760px,92vw);max-width:92vw;max-height:86dvh;padding:0;b
 dialog#helpDlg::backdrop{background:rgba(0,0,0,.55)}
 .dlgTop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
 .dlgTop b{font-size:.98rem}
-#helpClose,#setClose{width:40px;height:40px;min-height:40px;padding:0;border-radius:8px;flex:none}
+#helpClose{width:40px;height:40px;min-height:40px;padding:0;border-radius:8px;flex:none}
 .dlgBody{overflow-y:auto;max-height:calc(86dvh - 62px);padding:2px 16px 16px}
-#plUrl{width:100%;margin:8px 0}
-.dlgRow{display:flex;gap:8px}
+/* ---------- playlist management mode ---------- */
+#manageBar{margin:2px 0 6px}
+.mrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.mrow input{flex:1;min-width:60px}
+.ic{width:38px;height:38px;min-height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;flex:none}
+.ic svg{width:20px;height:20px}
+.sel .tick{opacity:0}
+.sel.on .tick{opacity:1}
+.sel.on{border-color:var(--acc);color:var(--acc)}
+body.managing #bar,body.managing #chips{display:none}
 #helpDlg h3{font-size:.95rem;margin:14px 0 4px}
 #helpDlg p,#helpDlg li{font-size:.88rem;line-height:1.6;opacity:.85}
 #helpDlg ul{padding-left:18px}
@@ -162,6 +171,26 @@ footer a{color:inherit}
   <aside id="drawer">
     <div id="bar">
       <input id="q" placeholder="Search channels" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div id="manageBar" hidden>
+      <div class="mrow">
+        <input id="plInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Playlist URL (https://…)">
+        <button id="plPlus" class="ic" type="button" aria-label="Add playlist" title="Add playlist">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <div class="mrow">
+        <button id="selAll" class="ic sel" type="button" aria-label="Select all" title="Select all">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path class="tick" d="m7.5 12.5 3 3 6-7"/></svg>
+        </button>
+        <button id="delSel" class="ic" type="button" aria-label="Delete selected" title="Delete selected">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M18 7l-1 13H7L6 7"/><path d="M10 11v6M14 11v6"/></svg>
+        </button>
+        <button id="manExit" class="ic" type="button" aria-label="Exit" title="Exit">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="manMsg" class="err"></div>
     </div>
     <div id="chips" class="chips"></div>
     <ul id="list" class="tree"></ul>
@@ -208,7 +237,7 @@ footer a{color:inherit}
 </ul>
 
 <h3>Adding your own playlist</h3>
-<p>Press the <b>gear button</b> (top right) and paste an <code>https://</code> link to an M3U or M3U8 playlist that you are allowed to use. It is stored in this browser only and is never uploaded anywhere. Use the same button with an empty field to remove it. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
+<p>Press the <b>gear button</b> (top right) to switch the channel list into edit mode. The top row appears above the list: type an <code>https://</code> link to an M3U or M3U8 playlist you are allowed to use and press <b>+</b> to add it. Every playlist and channel then shows a checkbox and a bin: tick the ones you want, then use the bottom row to <b>select all</b>, <b>delete the selected items</b>, or press <b>X</b> to leave edit mode. Added playlists, removed playlists and removed channels are kept in this browser only and are never uploaded anywhere. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
 
 <h3>Where the channel list comes from</h3>
 <p>The built-in list is a snapshot of public community projects (iptv-org and Free-TV/IPTV), which index streams that broadcasters publish openly. Each entry was tested for a working video stream and cross-origin access before it was added; dead, geo-blocked and DRM-protected entries were dropped. This site hosts no video, runs no server, and stores no accounts. Every stream is played directly from the broadcaster's own servers to your device.</p>
@@ -226,22 +255,6 @@ Ads are labelled “Ad” and appear only while a channel is loading or bufferin
   </div>
 </dialog>
 
-<dialog id="setDlg" aria-label="Settings">
-  <div class="dlgTop">
-    <b>Settings</b>
-    <button id="setClose" type="button" aria-label="Close settings" title="Close">✕</button>
-  </div>
-  <div class="dlgBody">
-    <h3>My playlist file</h3>
-    <p>Paste an <code>https://</code> link to an M3U or M3U8 playlist you are allowed to use. It stays in this browser only. Save an empty field to remove it.</p>
-    <input id="plUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/playlist.m3u">
-    <div class="dlgRow">
-      <button id="plSave" type="button">Save</button>
-      <button id="plClear" type="button">Remove</button>
-    </div>
-    <div id="plMsg" class="err"></div>
-  </div>
-</dialog>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
@@ -279,6 +292,23 @@ const store = {
   del(k){ try { localStorage.removeItem(k) } catch {} }
 };
 const slug = s => String(s||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+/* ---------- playlist preferences (this browser only) ---------- */
+let playlists = [];
+try { playlists = JSON.parse(store.get('playlists') || '[]') } catch {}
+let hiddenUrls = new Set();
+try { hiddenUrls = new Set(JSON.parse(store.get('hidden') || '[]')) } catch {}
+let hideBuiltin = store.get('hideBuiltin') === '1';
+(function migrateLegacyPlaylist(){
+  const legacy = store.get('playlist');
+  if (legacy && !playlists.some(p => p.url === legacy)) {
+    playlists.push({ id: 'p-' + Date.now().toString(36), url: legacy });
+    store.set('playlists', JSON.stringify(playlists));
+  }
+  if (legacy) store.del('playlist');
+})();
+let managing = false;
+let selected = new Set();
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('.tgl').forEach(b => b.onclick = () => {
@@ -469,6 +499,8 @@ async function fetchList(){
 
 async function loadChannels(){
   try { chans = await (await fetch('channels.json', {cache:'no-cache'})).json() } catch { chans = [] }
+  chans = chans.filter(c => !hiddenUrls.has(c.url));
+  if (hideBuiltin) chans = [];
   render();
   renderChips();
 
@@ -483,7 +515,6 @@ async function loadChannels(){
     }
   }
 
-  resolvePending();
 }
 
 function keyOf(c){ return c.key || slug(c.name) }
@@ -591,10 +622,9 @@ v.addEventListener('playing', () => { idle(); $('bigplay').hidden = true; showSo
 /* ============================================================
    CHANNEL LIST UI
    ============================================================ */
-function playlistFileName(){
-  const u = store.get('playlist') || '';
+function playlistFileName(url){
   try {
-    const p = new URL(u).pathname.split('/').filter(Boolean).pop();
+    const p = new URL(url || '').pathname.split('/').filter(Boolean).pop();
     if (p) return decodeURIComponent(p);
   } catch {}
   return 'my-playlist.m3u';
@@ -602,10 +632,12 @@ function playlistFileName(){
 
 function buildRoots(){
   const builtin = chans.filter(c => !c.ext);
-  const user = chans.filter(c => c.ext);
   const roots = [];
   if (builtin.length) roots.push({ id:'builtin', file:'channels.json', channels:builtin });
-  if (user.length) roots.push({ id:'user', file:playlistFileName(), channels:user });
+  for (const p of playlists) {
+    const list = chans.filter(c => c.ext && c.pl === p.id);
+    if (list.length) roots.push({ id:p.id, file:playlistFileName(p.url), channels:list });
+  }
   return roots;
 }
 
@@ -625,7 +657,7 @@ function renderChips(){
       curGroup = g;
       for (const b of host.children) b.classList.toggle('on', b === btn);
       for (const k in rootShown) delete rootShown[k];
-      if (g !== 'All') { rootOpen.builtin = true; rootOpen.user = true; }
+      if (g !== 'All') { for (const r of buildRoots()) rootOpen[r.id] = true; }
       render();
       $('list').scrollTop = 0;
     };
@@ -633,11 +665,40 @@ function renderChips(){
   });
 }
 
+function selBtn(id){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ic sel' + (selected.has(id) ? ' on' : '');
+  b.setAttribute('aria-label', 'Select');
+  b.setAttribute('aria-pressed', selected.has(id) ? 'true' : 'false');
+  b.title = 'Select';
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path class="tick" d="m7.5 12.5 3 3 6-7"/></svg>';
+  b.onclick = e => { e.stopPropagation(); toggleSel(id) };
+  return b;
+}
+
+function delBtn(id){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ic del';
+  b.setAttribute('aria-label', 'Delete');
+  b.title = 'Delete';
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M18 7l-1 13H7L6 7"/><path d="M10 11v6M14 11v6"/></svg>';
+  b.onclick = e => { e.stopPropagation(); deleteItems([id]) };
+  return b;
+}
+
+function toggleSel(id){
+  if (selected.has(id)) selected.delete(id); else selected.add(id);
+  render();
+}
+
 function render(){
   const q = $('q').value.trim().toLowerCase();
   const list = $('list');
   const keep = list.scrollTop;
   list.innerHTML = '';
+  list.classList.toggle('manage', managing);
   const frag = document.createDocumentFragment();
   let total = 0;
   const filtering = !!q || curGroup !== 'All';
@@ -648,31 +709,55 @@ function render(){
     if (filtering && !kids.length) continue;
     total += kids.length;
 
-    const open = q ? true : rootOpen[root.id] !== false;
+    const open = managing ? true : (q ? true : rootOpen[root.id] !== false);
     const li = document.createElement('li');
     li.className = 'root' + (open ? ' open' : '');
 
-    const row = document.createElement('button');
-    row.type = 'button';
+    const row = document.createElement('div');
     row.className = 'rootRow';
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
     row.setAttribute('aria-expanded', open ? 'true' : 'false');
     row.title = root.file;
+
+    if (managing) row.append(selBtn('r:' + root.id));
+
     const chev = document.createElement('span'); chev.className = 'chev'; chev.textContent = '▸';
     const fn = document.createElement('span'); fn.className = 'fname'; fn.textContent = root.file;
     const cnt = document.createElement('span'); cnt.className = 'fcount'; cnt.textContent = filtering ? kids.length : root.channels.length;
     row.append(chev, fn, cnt);
-    row.onclick = () => { rootOpen[root.id] = !(rootOpen[root.id] !== false); render() };
+
+    if (managing) row.append(delBtn('r:' + root.id));
+
+    row.onclick = () => {
+      if (managing) { toggleSel('r:' + root.id); return }
+      rootOpen[root.id] = !(rootOpen[root.id] !== false); render();
+    };
+    row.onkeydown = e => {
+      if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); row.click() }
+    };
 
     const ul = document.createElement('ul'); ul.className = 'children';
-    const limit = filtering ? kids.length : Math.min(kids.length, rootShown[root.id] || PAGE);
+    const limit = (filtering || managing) ? kids.length : Math.min(kids.length, rootShown[root.id] || PAGE);
     kids.slice(0, limit).forEach(c => {
       const ci = document.createElement('li');
       ci.className = 'child';
       ci.dataset.key = keyOf(c);
+
+      if (managing) ci.append(selBtn('c:' + c.url));
+
+      const ctext = document.createElement('span'); ctext.className = 'ctext';
       const b = document.createElement('b'); b.textContent = c.name;
       const sm = document.createElement('small'); sm.textContent = c.group || '';
-      ci.append(b, sm);
-      ci.onclick = () => play(c, ci);
+      ctext.append(b, sm);
+      ci.append(ctext);
+
+      if (managing) ci.append(delBtn('c:' + c.url));
+
+      ci.onclick = e => {
+        if (e.target.closest('button')) return;
+        if (managing) toggleSel('c:' + c.url); else play(c, ci);
+      };
       ul.append(ci);
     });
     if (limit < kids.length) {
@@ -695,10 +780,15 @@ function render(){
     list.append(empty);
   }
 
-  if (cur) {
+  if (cur && !managing) {
     const on = list.querySelector(`li[data-key="${CSS.escape(keyOf(cur))}"]`);
     if (on) on.classList.add('on');
   }
+
+  const allIds = [];
+  for (const r of buildRoots()) { allIds.push('r:' + r.id); for (const c of r.channels) allIds.push('c:' + c.url) }
+  $('selAll').classList.toggle('on', allIds.length > 0 && allIds.every(id => selected.has(id)));
+
   list.scrollTop = keep;
 }
 
@@ -724,49 +814,94 @@ addEventListener('touchend', e => {
   else if (dx < 0 && dr.classList.contains('open')) openD(false);
 }, {passive:true});
 
-const setDlg = $('setDlg');
-$('settings').onclick = () => {
-  $('plUrl').value = store.get('playlist') || '';
-  $('plMsg').textContent = '';
-  setDlg.showModal();
-};
-$('setClose').onclick = () => setDlg.close();
-setDlg.addEventListener('click', e => { if (e.target === setDlg) setDlg.close() });
-
-function removeUserPlaylist(){
-  for (const k in rootShown) delete rootShown[k];
-  delete rootOpen.user;
-  chans = chans.filter(c => !c.ext);
-  render();
-  renderChips();
-  $('err').textContent = 'Playlist removed.';
+/* ---------- playlist management ---------- */
+function savePrefs(){
+  store.set('playlists', JSON.stringify(playlists));
+  store.set('hidden', JSON.stringify([...hiddenUrls]));
+  if (hideBuiltin) store.set('hideBuiltin', '1'); else store.del('hideBuiltin');
 }
 
-$('plSave').onclick = () => {
-  const u = $('plUrl').value.trim();
-  if (!u) { store.del('playlist'); removeUserPlaylist(); setDlg.close(); return }
-  if (!/^https:\/\//i.test(u)) { $('plMsg').textContent = 'Only https:// links are accepted.'; return }
-  store.set('playlist', u);
-  setDlg.close();
-  loadUserPlaylist();
-};
-$('plClear').onclick = () => { $('plUrl').value = ''; store.del('playlist'); removeUserPlaylist(); setDlg.close() };
+function setManaging(on){
+  managing = on;
+  selected.clear();
+  document.body.classList.toggle('managing', on);
+  $('manageBar').hidden = !on;
+  $('manMsg').textContent = '';
+  if (on) { for (const k in rootShown) delete rootShown[k]; }
+  render();
+  if (on) openD(true);
+}
 
-async function loadUserPlaylist(){
-  const u = store.get('playlist');
-  if (!u) return;
-  try {
-    const txt = await (await fetch(u)).text();
-    const extra = parseM3U(txt).map(c => ({...c, ext: 1, group: c.group || 'My playlist'}));
-    const seen = new Set(chans.map(c => c.url));
-    chans = chans.filter(c => !c.ext);
-    for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
-    for (const k in rootShown) delete rootShown[k];
-    render();
-    renderChips();
-  } catch {
-    $('err').textContent = 'Playlist failed to load (CORS or network).';
+function deleteItems(ids){
+  if (!ids.length) return;
+  if (ids.length > 1 && !confirm('Delete ' + ids.length + ' selected items?')) return;
+  for (const id of ids) {
+    if (id.startsWith('r:')) {
+      const rid = id.slice(2);
+      if (rid === 'builtin') hideBuiltin = true;
+      else playlists = playlists.filter(p => p.id !== rid);
+    } else if (id.startsWith('c:')) {
+      hiddenUrls.add(id.slice(2));
+    }
   }
+  selected.clear();
+  chans = chans.filter(c => !hiddenUrls.has(c.url) && (c.ext ? playlists.some(p => p.id === c.pl) : !hideBuiltin));
+  savePrefs();
+  render();
+  renderChips();
+}
+
+$('settings').onclick = () => setManaging(!managing);
+$('manExit').onclick = () => setManaging(false);
+
+$('selAll').onclick = () => {
+  const ids = [];
+  for (const r of buildRoots()) { ids.push('r:' + r.id); for (const c of r.channels) ids.push('c:' + c.url) }
+  const all = ids.length > 0 && ids.every(id => selected.has(id));
+  if (all) selected.clear(); else ids.forEach(id => selected.add(id));
+  render();
+};
+
+$('delSel').onclick = () => { if (selected.size) deleteItems([...selected]) };
+
+async function fetchPlaylist(p){
+  try {
+    const txt = await (await fetch(p.url)).text();
+    if (!txt || !txt.includes('#EXTINF')) return null;
+    return parseM3U(txt).map(c => ({...c, ext: 1, pl: p.id, group: c.group || 'My playlist'}));
+  } catch { return null }
+}
+
+$('plPlus').onclick = async () => {
+  const u = $('plInput').value.trim();
+  if (!/^https:\/\//i.test(u)) { $('manMsg').textContent = 'Only https:// links are accepted.'; return }
+  if (playlists.some(p => p.url === u)) { $('manMsg').textContent = 'That playlist is already added.'; return }
+  $('manMsg').textContent = '';
+  const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: u };
+  const extra = await fetchPlaylist(p);
+  if (!extra) { $('manMsg').textContent = 'Playlist failed to load (CORS, network, or not a playlist).'; return }
+  playlists.push(p);
+  store.set('playlists', JSON.stringify(playlists));
+  const seen = new Set(chans.map(c => c.url));
+  for (const c of extra) if (!seen.has(c.url) && !hiddenUrls.has(c.url)) { seen.add(c.url); chans.push(c) }
+  $('plInput').value = '';
+  for (const k in rootShown) delete rootShown[k];
+  render();
+  renderChips();
+};
+$('plInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('plPlus').click() } });
+
+async function loadAllPlaylists(){
+  chans = chans.filter(c => !c.ext);
+  const seen = new Set(chans.map(c => c.url));
+  for (const p of playlists) {
+    const extra = await fetchPlaylist(p);
+    if (!extra) continue;
+    for (const c of extra) if (!seen.has(c.url) && !hiddenUrls.has(c.url)) { seen.add(c.url); chans.push(c) }
+  }
+  for (const k in rootShown) delete rootShown[k];
+  render();
+  renderChips();
 }
 
 /* ============================================================
@@ -828,11 +963,14 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   pendingKey = q.get('c') || q.get('channel') || null;
   if (q.get('a') === '0') CFG.autoplay = false;
   const u = q.get('u');
-  if (u && /^https:\/\//i.test(u)) store.set('playlist', u);
+  if (u && /^https:\/\//i.test(u) && !playlists.some(p => p.url === u)) {
+    playlists.push({ id: 'p' + Date.now().toString(36), url: u });
+    store.set('playlists', JSON.stringify(playlists));
+  }
 
   loadAds();
   loadRadio();
-  loadChannels().then(loadUserPlaylist);
+  loadChannels().then(loadAllPlaylists).then(resolvePending);
 })();
 </script>
 </body>
