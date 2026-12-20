@@ -27,7 +27,7 @@ h1{font-size:1.15rem;margin:.2rem 0 .1rem}
 h1 .tgl{font:inherit;font-weight:700;line-height:1.25;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px 10px;margin:0 1px;min-height:0;opacity:1;cursor:pointer;vertical-align:baseline}
 h1 .tgl:hover{border-color:var(--acc)}
 h1 .tgl.on{background:var(--acc);border-color:var(--acc);color:#fff}
-#inst,#help{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:10px;flex:none}
+#inst,#help,#settings{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:10px;flex:none}
 #help{font-weight:700;font-size:1.05rem;line-height:1}
 .topbtns{display:flex;gap:8px;align-items:center;flex:none}
 .lede{margin:0 0 8px;font-size:.85rem;opacity:.7}
@@ -67,9 +67,24 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:bl
 input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
 button{cursor:pointer;min-height:44px}
 #bar{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}#bar input{flex:1;min-width:140px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px;margin:0 0 4px;flex:none;max-height:33dvh;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start}
-.chips button{white-space:nowrap;padding:5px 10px;min-height:32px;border-radius:6px;font-size:.78rem;flex:none}
-.chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+/* ---------- channel tree: playlist files (level 1) → channels (level 2) ---------- */
+#list.tree{list-style:none;padding:0}
+.tree .root{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+.tree .rootRow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:0;border-radius:0;padding:10px 10px;min-height:46px;color:inherit}
+.tree .rootRow:hover{background:rgba(14,165,233,.08)}
+.tree .chev{display:inline-block;width:12px;flex:none;opacity:.65;font-size:.72rem;transition:transform .15s}
+.tree .root.open>.rootRow .chev{transform:rotate(90deg)}
+.tree .fname{font-weight:600;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .fcount{margin-left:auto;flex:none;font-size:.72rem;opacity:.55}
+.tree .children{display:none;list-style:none;margin:0;padding:4px 6px 6px;border-top:1px solid var(--line)}
+.tree .root.open>.children{display:block}
+.tree .child{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:8px 10px 8px 16px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.tree .child:hover{background:rgba(14,165,233,.07)}
+.tree .child.on{border-color:var(--acc);outline:2px solid var(--acc)}
+.tree .child b{font-weight:600;font-size:.88rem}
+.tree .child small{display:block;opacity:.6;font-size:.72rem}
+.tree .more{text-align:center;opacity:.7;cursor:pointer;min-height:40px;border-radius:8px;padding:8px;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+.tree .empty{padding:14px;opacity:.7;font-size:.85rem;text-align:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:0;list-style:none}
 .grid li{padding:14px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:52px;display:flex;flex-direction:column;justify-content:center}
 .grid li.on{border-color:var(--acc);outline:2px solid var(--acc)}
@@ -103,8 +118,10 @@ dialog#helpDlg{width:min(760px,92vw);max-width:92vw;max-height:86dvh;padding:0;b
 dialog#helpDlg::backdrop{background:rgba(0,0,0,.55)}
 .dlgTop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
 .dlgTop b{font-size:.98rem}
-#helpClose{width:40px;height:40px;min-height:40px;padding:0;border-radius:8px;flex:none}
+#helpClose,#setClose{width:40px;height:40px;min-height:40px;padding:0;border-radius:8px;flex:none}
 .dlgBody{overflow-y:auto;max-height:calc(86dvh - 62px);padding:2px 16px 16px}
+#plUrl{width:100%;margin:8px 0}
+.dlgRow{display:flex;gap:8px}
 #helpDlg h3{font-size:.95rem;margin:14px 0 4px}
 #helpDlg p,#helpDlg li{font-size:.88rem;line-height:1.6;opacity:.85}
 #helpDlg ul{padding-left:18px}
@@ -128,6 +145,9 @@ footer a{color:inherit}
   <h1>AU Live <button class="tgl on" data-t="tv">TV</button> &amp; <button class="tgl" data-t="radio">Radio</button></h1>
   <div class="topbtns">
     <button id="help" type="button" aria-label="Help" title="Help">?</button>
+    <button id="settings" type="button" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
     <button id="inst" hidden aria-label="Install app" title="Install app">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
     </button>
@@ -139,10 +159,8 @@ footer a{color:inherit}
   <aside id="drawer">
     <div id="bar">
       <input id="q" placeholder="Search channels" autocomplete="off" enterkeyhint="search">
-      <button id="add">+ Playlist</button>
     </div>
-    <div id="chips" class="chips"></div>
-    <ul id="list" class="grid"></ul>
+    <ul id="list" class="tree"></ul>
   </aside>
   <div id="scrim"></div>
   <div class="player">
@@ -186,7 +204,7 @@ footer a{color:inherit}
 </ul>
 
 <h3>Adding your own playlist</h3>
-<p>Press <b>+ Playlist</b> and paste an <code>https://</code> link to an M3U or M3U8 playlist that you are allowed to use. It is stored in this browser only and is never uploaded anywhere. Press the same button with an empty field to remove it. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
+<p>Press the <b>gear button</b> (top right) and paste an <code>https://</code> link to an M3U or M3U8 playlist that you are allowed to use. It is stored in this browser only and is never uploaded anywhere. Use the same button with an empty field to remove it. Playlists that need a login, or that point at content you do not have permission to watch, are not supported.</p>
 
 <h3>Where the channel list comes from</h3>
 <p>The built-in list is a snapshot of public community projects (iptv-org and Free-TV/IPTV), which index streams that broadcasters publish openly. Each entry was tested for a working video stream and cross-origin access before it was added; dead, geo-blocked and DRM-protected entries were dropped. This site hosts no video, runs no server, and stores no accounts. Every stream is played directly from the broadcaster's own servers to your device.</p>
@@ -201,6 +219,23 @@ Plays only streams that are lawfully available to you. This site hosts no conten
 Ads are labelled “Ad” and appear only while a channel is loading or buffering, never during playback. Some links are affiliate links and we may earn a commission at no extra cost to you.
 <a href="privacy.html">Privacy</a> · <a href="qr.html">Poster codes</a>
 </footer>
+  </div>
+</dialog>
+
+<dialog id="setDlg" aria-label="Settings">
+  <div class="dlgTop">
+    <b>Settings</b>
+    <button id="setClose" type="button" aria-label="Close settings" title="Close">✕</button>
+  </div>
+  <div class="dlgBody">
+    <h3>My playlist file</h3>
+    <p>Paste an <code>https://</code> link to an M3U or M3U8 playlist you are allowed to use. It stays in this browser only. Save an empty field to remove it.</p>
+    <input id="plUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/playlist.m3u">
+    <div class="dlgRow">
+      <button id="plSave" type="button">Save</button>
+      <button id="plClear" type="button">Remove</button>
+    </div>
+    <div id="plMsg" class="err"></div>
   </div>
 </dialog>
 </main>
@@ -228,9 +263,10 @@ const $ = id => document.getElementById(id);
 const v = $('v'), au = $('a');
 try { au.referrerPolicy = 'no-referrer' } catch {}
 let chans = [], cur = null, curLi = null, hls = null, pendingKey = null, played = false;
-let curGroup = 'All';
 const PAGE = 80;
-let shown = PAGE, filtered = [], qTimer = 0;
+let qTimer = 0;
+const rootShown = {};     // per-file pagination: how many channels are revealed
+const rootOpen = {};      // per-file collapse state (undefined = open)
 
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch { return null } },
@@ -429,7 +465,6 @@ async function fetchList(){
 async function loadChannels(){
   try { chans = await (await fetch('channels.json', {cache:'no-cache'})).json() } catch { chans = [] }
   render();
-  renderChips();
 
   if (CFG.mergeRemote) {
     const body = await fetchList();
@@ -438,7 +473,6 @@ async function loadChannels(){
       const seen = new Set(chans.map(c => c.url));
       for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
       render();
-      renderChips();
     }
   }
 
@@ -550,60 +584,92 @@ v.addEventListener('playing', () => { idle(); $('bigplay').hidden = true; showSo
 /* ============================================================
    CHANNEL LIST UI
    ============================================================ */
-function renderChips(){
-  const host = $('chips'); if (!host) return;
-  const counts = {};
-  chans.forEach(c => { const g = c.group || 'Other'; counts[g] = (counts[g] || 0) + 1 });
-  const groups = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-  if (curGroup !== 'All' && !counts[curGroup]) curGroup = 'All';
-  host.innerHTML = '';
-  ['All', ...groups].forEach(g => {
-    const btn = document.createElement('button');
-    btn.textContent = g === 'All' ? 'All ' + chans.length : g;
-    if (g === curGroup) btn.className = 'on';
-    btn.onclick = () => {
-      curGroup = g;
-      for (const b of host.children) b.classList.toggle('on', b === btn);
-      shown = PAGE; render(); $('list').scrollTop = 0;
-    };
-    host.append(btn);
-  });
+function playlistFileName(){
+  const u = store.get('playlist') || '';
+  try {
+    const p = new URL(u).pathname.split('/').filter(Boolean).pop();
+    if (p) return decodeURIComponent(p);
+  } catch {}
+  return 'my-playlist.m3u';
+}
+
+function buildRoots(){
+  const builtin = chans.filter(c => !c.ext);
+  const user = chans.filter(c => c.ext);
+  const roots = [];
+  if (builtin.length) roots.push({ id:'builtin', file:'channels.json', channels:builtin });
+  if (user.length) roots.push({ id:'user', file:playlistFileName(), channels:user });
+  return roots;
 }
 
 function render(){
   const q = $('q').value.trim().toLowerCase();
-  filtered = chans.filter(c => (curGroup === 'All' || (c.group || 'Other') === curGroup) && c.name.toLowerCase().includes(q));
   const list = $('list');
+  const keep = list.scrollTop;
   list.innerHTML = '';
   const frag = document.createDocumentFragment();
-  filtered.slice(0, shown).forEach(c => {
+  let total = 0;
+
+  for (const root of buildRoots()) {
+    const kids = q ? root.channels.filter(c => c.name.toLowerCase().includes(q)) : root.channels;
+    if (q && !kids.length) continue;
+    total += kids.length;
+
+    const open = q ? true : rootOpen[root.id] !== false;
     const li = document.createElement('li');
-    li.dataset.key = keyOf(c);
-    const b = document.createElement('b'); b.textContent = c.name;
-    const sm = document.createElement('small'); sm.textContent = c.group || '';
-    li.append(b, sm);
-    li.onclick = () => play(c, li);
+    li.className = 'root' + (open ? ' open' : '');
+
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'rootRow';
+    row.setAttribute('aria-expanded', open ? 'true' : 'false');
+    row.title = root.file;
+    const chev = document.createElement('span'); chev.className = 'chev'; chev.textContent = '▸';
+    const fn = document.createElement('span'); fn.className = 'fname'; fn.textContent = root.file;
+    const cnt = document.createElement('span'); cnt.className = 'fcount'; cnt.textContent = root.channels.length;
+    row.append(chev, fn, cnt);
+    row.onclick = () => { rootOpen[root.id] = !(rootOpen[root.id] !== false); render() };
+
+    const ul = document.createElement('ul'); ul.className = 'children';
+    const limit = q ? kids.length : Math.min(kids.length, rootShown[root.id] || PAGE);
+    kids.slice(0, limit).forEach(c => {
+      const ci = document.createElement('li');
+      ci.className = 'child';
+      ci.dataset.key = keyOf(c);
+      const b = document.createElement('b'); b.textContent = c.name;
+      const sm = document.createElement('small'); sm.textContent = c.group || '';
+      ci.append(b, sm);
+      ci.onclick = () => play(c, ci);
+      ul.append(ci);
+    });
+    if (limit < kids.length) {
+      const more = document.createElement('li');
+      more.className = 'more';
+      more.textContent = 'Show more (' + (kids.length - limit) + ' left)';
+      more.onclick = () => { rootShown[root.id] = limit + PAGE; render() };
+      ul.append(more);
+    }
+
+    li.append(row, ul);
     frag.append(li);
-  });
-  list.append(frag);
-  if (!filtered.length) {
-    const li = document.createElement('li');
-    li.style.cursor = 'default'; li.textContent = 'No channels in this group.';
-    list.append(li);
-  } else if (filtered.length > shown) {
-    const li = document.createElement('li');
-    li.className = 'more';
-    li.textContent = 'Show more (' + (filtered.length - shown) + ' left)';
-    li.onclick = () => { shown += PAGE; render() };
-    list.append(li);
   }
+  list.append(frag);
+
+  if (!total) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = q ? 'No channels match your search.' : 'No channels loaded.';
+    list.append(empty);
+  }
+
   if (cur) {
     const on = list.querySelector(`li[data-key="${CSS.escape(keyOf(cur))}"]`);
     if (on) on.classList.add('on');
   }
+  list.scrollTop = keep;
 }
 
-$('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { shown = PAGE; render() }, 150) };
+$('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { for (const k in rootShown) delete rootShown[k]; render() }, 150) };
 
 const dr = $('drawer'), sc = $('scrim');
 function openD(o){
@@ -625,14 +691,32 @@ addEventListener('touchend', e => {
   else if (dx < 0 && dr.classList.contains('open')) openD(false);
 }, {passive:true});
 
-$('add').onclick = () => {
-  const u = prompt('M3U playlist URL (https, a source you are allowed to use):', store.get('playlist') || '');
-  if (u === null) return;
-  if (!u.trim()) { store.del('playlist'); $('err').textContent = 'Playlist removed.'; return }
-  if (!/^https:\/\//i.test(u.trim())) { $('err').textContent = 'Only https:// links are accepted.'; return }
-  store.set('playlist', u.trim());
+const setDlg = $('setDlg');
+$('settings').onclick = () => {
+  $('plUrl').value = store.get('playlist') || '';
+  $('plMsg').textContent = '';
+  setDlg.showModal();
+};
+$('setClose').onclick = () => setDlg.close();
+setDlg.addEventListener('click', e => { if (e.target === setDlg) setDlg.close() });
+
+function removeUserPlaylist(){
+  for (const k in rootShown) delete rootShown[k];
+  delete rootOpen.user;
+  chans = chans.filter(c => !c.ext);
+  render();
+  $('err').textContent = 'Playlist removed.';
+}
+
+$('plSave').onclick = () => {
+  const u = $('plUrl').value.trim();
+  if (!u) { store.del('playlist'); removeUserPlaylist(); setDlg.close(); return }
+  if (!/^https:\/\//i.test(u)) { $('plMsg').textContent = 'Only https:// links are accepted.'; return }
+  store.set('playlist', u);
+  setDlg.close();
   loadUserPlaylist();
 };
+$('plClear').onclick = () => { $('plUrl').value = ''; store.del('playlist'); removeUserPlaylist(); setDlg.close() };
 
 async function loadUserPlaylist(){
   const u = store.get('playlist');
@@ -643,9 +727,8 @@ async function loadUserPlaylist(){
     const seen = new Set(chans.map(c => c.url));
     chans = chans.filter(c => !c.ext);
     for (const c of extra) if (!seen.has(c.url)) { seen.add(c.url); chans.push(c) }
-    shown = PAGE;
+    for (const k in rootShown) delete rootShown[k];
     render();
-    renderChips();
   } catch {
     $('err').textContent = 'Playlist failed to load (CORS or network).';
   }
