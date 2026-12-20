@@ -42,6 +42,48 @@
   "url": "https://d1k6kax80wecy5.cloudfront.net/WFqZJc/index.m3u8"
  },
  {
+  "key": "10Sydney.au",
+  "name": "10 HD",
+  "group": "General",
+  "logo": "https://i.imgur.com/ZjKvXPn.png",
+  "url": "https://i.mjh.nz/.r/10-nsw.m3u8"
+ },
+ {
+  "key": "SevenNetwork.au",
+  "name": "Seven",
+  "group": "General",
+  "logo": "https://i.imgur.com/6zwKJaa.png",
+  "url": "https://i.mjh.nz/.r/seven-syd.m3u8"
+ },
+ {
+  "key": "10Peach.au",
+  "name": "10 Peach",
+  "group": "Entertainment",
+  "logo": "https://i.imgur.com/NlZLut8.png",
+  "url": "https://i.mjh.nz/.r/10peach-nsw.m3u8"
+ },
+ {
+  "key": "7two.au",
+  "name": "7two",
+  "group": "Entertainment",
+  "logo": "https://i.imgur.com/6pyIg02.png",
+  "url": "https://i.mjh.nz/.r/7two-syd.m3u8"
+ },
+ {
+  "key": "7mate.au",
+  "name": "7mate",
+  "group": "Sports",
+  "logo": "https://i.imgur.com/zpr12HP.png",
+  "url": "https://i.mjh.nz/.r/7mate-syd.m3u8"
+ },
+ {
+  "key": "7flix.au",
+  "name": "7flix",
+  "group": "Movies",
+  "logo": "https://i.imgur.com/6iIYCyC.png",
+  "url": "https://i.mjh.nz/.r/7flix-syd.m3u8"
+ },
+ {
   "key": "AdventureEarth.de@SD",
   "name": "Adventure Earth",
   "group": "Documentary",
