@@ -1,5 +1,14 @@
 {
   "version": 2,
   "adsense": null,
-  "campaigns": []
+  "campaigns": [
+    {
+      "id": "smartlink",
+      "slot": ["overlay", "pause", "stall"],
+      "title": "Sponsored",
+      "text": "Tap to see today's offer.",
+      "url": "https://asiafilm.org/4/0f379c48dfafaa0ef5a7debe89265945",
+      "terms": "sponsored link"
+    }
+  ]
 }
