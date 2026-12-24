@@ -4,12 +4,27 @@
 
   "adsterra": {
     "banners": {
-      "320x50": { "key": "", "src": "" },
-      "728x90": { "key": "", "src": "" },
-      "300x250": { "key": "", "src": "" },
-      "160x600": { "key": "", "src": "" }
+      "320x50": {
+        "key": "aa5fffbde200d747aede17f85ba34a88",
+        "src": "https://bancadeltempoidea.org/22/aa5fffbde200d747aede17f85ba34a88"
+      },
+      "728x90": {
+        "key": "ccd9dce6989059cbe55cd55b22ca0265",
+        "src": "https://bancadeltempoidea.org/22/ccd9dce6989059cbe55cd55b22ca0265"
+      },
+      "300x250": {
+        "key": "f62e1ec32f12fd886bbbdf30acf66e12",
+        "src": "https://bancadeltempoidea.org/22/f62e1ec32f12fd886bbbdf30acf66e12"
+      },
+      "160x600": {
+        "key": "6f6fe03e4387735440b6c7ceda6c1e25",
+        "src": "https://bancadeltempoidea.org/22/6f6fe03e4387735440b6c7ceda6c1e25"
+      }
     },
-    "native": { "src": "", "id": "" },
+    "native": {
+      "src": "https://bancadeltempoidea.org/21/e9ce7519cc95e94af4e3a87502815c85",
+      "id": "container-e9ce7519cc95e94af4e3a87502815c85"
+    },
     "smartlink": ""
   },
 

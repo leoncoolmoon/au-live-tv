@@ -444,28 +444,39 @@ function adsterraBanner(host, unit, width, height){
   if (!host || !unit) return;
   const key = typeof unit === 'string' ? unit : unit.key;
   if (!key) return;
+  const src = (typeof unit === 'object' && unit.src) || ('https://www.highperformanceformat.com/' + key + '/invoke.js');
+  // Adsterra reads a GLOBAL atOptions in every banner snippet, so two units on one
+  // page would overwrite each other. Run each unit in its own srcdoc iframe:
+  // isolated window, own atOptions, no document.write, safe to insert after load.
+  const opts = JSON.stringify({key:key, format:'iframe', height:height, width:width, params:{}});
+  const f = document.createElement('iframe');
+  f.width = width; f.height = height;
+  f.style.cssText = 'border:0;display:block;max-width:100%';
+  f.setAttribute('scrolling', 'no');
+  f.setAttribute('title', 'Advertisement');
+  f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body>'
+    + '<script>atOptions=' + opts + ';<' + '/script>'
+    + '<script data-cfasync="false" src="' + src + '"><' + '/script></body></html>';
+  host.append(f);
   host.hidden = false;
-  const opts = document.createElement('script');
-  opts.textContent = 'window.atOptions=' + JSON.stringify({key:key, format:'iframe', height:height, width:width, params:{}}) + ';';
-  const s = document.createElement('script');
-  s.type = 'text/javascript';
-  s.async = false;
-  s.src = (typeof unit === 'object' && unit.src) || ('https://www.highperformanceformat.com/' + key + '/invoke.js');
-  host.append(opts, s);
 }
 
 function initAdsterra(){
   const a = AD.adsterra;
   if (!a) return;
   const b = a.banners || {};
+  const wide = innerWidth > 800;
 
   // Below the video: 320x50 on phones, 728x90 on wider screens.
   if ($('adUnder')) {
-    if (innerWidth > 800) adsterraBanner($('adUnder'), b['728x90'], 728, 90);
+    if (wide) adsterraBanner($('adUnder'), b['728x90'], 728, 90);
     else adsterraBanner($('adUnder'), b['320x50'], 320, 50);
   }
 
-  // Bottom of the channel sidebar (visible on desktop, and when the drawer is open on mobile).
+  // Phones get the one banner only — the drawer must stay usable for channel picking.
+  if (!wide) return;
+
+  // Bottom of the channel sidebar.
   adsterraBanner($('adDrawer'), b['300x250'], 300, 250);
 
   // A tall unit only when there is room for a third column.
@@ -479,6 +490,7 @@ function initAdsterra(){
     s.async = true;
     s.src = a.native.src;
     s.setAttribute('data-cfasync', 'false');
+    s.setAttribute('fetchpriority', 'high');
     host.append(s);
     if (a.native.id) { const d = document.createElement('div'); d.id = a.native.id; host.append(d); }
     if ($('adDrawer') && $('adDrawer').parentNode) $('adDrawer').after(host);
