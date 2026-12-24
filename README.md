@@ -48,27 +48,39 @@ Test a deep link: `https://USERNAME.github.io/au-live-tv/?c=ABCNews.au`
 
 Every `git push` redeploys in about 30 seconds.
 
-## Changing the ad
+## Advertising
 
-Open `ads.json`. One card:
+Live ads come from **Adsterra**, configured in `ads.json → adsterra.banners`.
+Each entry needs the `key` and the exact script `src` taken from that unit's
+**Get code** popup (not the numeric Ad Unit ID).
+
+| Unit | Where it appears |
+|---|---|
+| 320x50 | under the video on phones (≤800 px) |
+| 728x90 | under the video on wider screens |
+| 300x250 | bottom of the channel sidebar (desktop only) |
+| 160x600 | right rail, only when the window is ≥1380 px |
+
+Each banner runs in its own `srcdoc` iframe. Adsterra's snippet sets a global
+`atOptions`, so two units in the same document would overwrite each other.
+Leave a `key` empty to disable that unit. The Native Banner was removed.
+
+The optional in-house card slots (`campaigns`) are currently empty. One card
+looks like this:
 
 ```json
 {
-  "id": "esim-1",
+  "id": "example",
   "slot": ["stall", "bottom"],
-  "title": "Wi-Fi won't stream?",
-  "text": "A$2.80/GB · installs in 2 min, no shop, no queue.",
-  "url": "https://YOUR-AFFILIATE-LINK",
-  "terms": "Ad · affiliate link",
-  "img": "esim-example.svg"
+  "title": "Title",
+  "text": "One line",
+  "url": "https://…",
+  "terms": "Ad · affiliate link"
 }
 ```
 
-- `slot` decides where it appears: `stall` = card shown after 6 seconds of not
-  playing, `bottom` = permanent card under the player, `overlay` = the buffering
-  overlay.
-- Replace `url` with your tracking link. Nothing else needs to change.
-- To disable ads entirely, empty the `campaigns` array.
+- `slot`: `stall` = card shown after 6 seconds of not playing, `bottom` =
+  card under the player, `overlay` = the buffering overlay.
 
 ### Adding display ads later
 

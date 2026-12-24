@@ -266,7 +266,7 @@ footer a{color:inherit}
 <p>No account and no analytics of our own. Your playlist and last channel stay in this browser's local storage. Advertising is served by third-party networks (Adsterra, and Google AdSense once approved); those partners may set cookies or read device identifiers. See the privacy page for details.</p>
 <footer>
 Plays only streams that are lawfully available to you. This site hosts no content and is not affiliated with any broadcaster.
-Ads are labelled “Ad”. Banners from our ad partner sit beside the player; our own offer cards appear only while a channel is loading or buffering, never over the video. Some links are affiliate links and we may earn a commission at no extra cost to you.
+Ads are labelled “Ad”. Banners from our ad partner sit beside the player; our own offer cards, if any, appear only while a channel is loading or buffering, never over the video.
 <a href="privacy.html">Privacy</a> · <a href="qr.html">Poster codes</a>
 </footer>
   </div>
@@ -481,21 +481,6 @@ function initAdsterra(){
 
   // A tall unit only when there is room for a third column.
   if (innerWidth >= 1380) adsterraBanner($('adRail'), b['160x600'], 160, 600);
-
-  // Native banner: needs both the script src and the container id from its snippet.
-  if (a.native && a.native.src) {
-    const host = document.createElement('div');
-    host.className = 'adsterra';
-    const s = document.createElement('script');
-    s.async = true;
-    s.src = a.native.src;
-    s.setAttribute('data-cfasync', 'false');
-    s.setAttribute('fetchpriority', 'high');
-    host.append(s);
-    if (a.native.id) { const d = document.createElement('div'); d.id = a.native.id; host.append(d); }
-    if ($('adDrawer') && $('adDrawer').parentNode) $('adDrawer').after(host);
-    else document.body.append(host);
-  }
 }
 
 /* buffering / stall overlay */
