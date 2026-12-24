@@ -61,6 +61,14 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:bl
 .slotCard em{display:block;font-size:.7rem;opacity:.55;margin-top:2px;font-style:normal}
 .slotHint{font-size:.68rem;opacity:.5;margin:6px 0 0}
 
+/* ---------- Adsterra display units ---------- */
+.adsterra{display:flex;justify-content:center;align-items:center;margin:6px auto 0;max-width:100%;overflow:hidden;flex:none}
+.adsterra iframe{border:0;max-width:100%}
+#adRail{display:none}
+@media (min-width:1380px){
+  #adRail{display:flex;width:160px;flex:none;align-items:flex-start;padding-top:4px}
+}
+
 /* ---------- chrome ---------- */
 #now,#rnow{margin:.5rem 0 .2rem;font-weight:600;font-size:.95rem}
 .err{color:#dc2626;min-height:1.4em;font-size:.85rem}
@@ -200,6 +208,7 @@ footer a{color:inherit}
     <div id="chips" class="chips"></div>
     <div id="chipResize" class="chips-resize" role="separator" aria-orientation="horizontal" aria-label="Resize filter area" title="Drag to resize · double-click to reset"><span></span></div>
     <ul id="list" class="tree"></ul>
+    <div id="adDrawer" class="adsterra" hidden></div>
   </aside>
   <div id="scrim"></div>
   <div class="player">
@@ -212,8 +221,10 @@ footer a{color:inherit}
     </div>
     <div id="now">Starting…</div>
     <div id="err" class="err"></div>
+    <div id="adUnder" class="adsterra" hidden></div>
     <div id="slotBottom" class="slot" hidden></div>
   </div>
+  <aside id="adRail" class="adsterra" hidden></aside>
 </section>
 
 <section id="radio" hidden>
@@ -252,10 +263,10 @@ footer a{color:inherit}
 <p>Standard-definition streaming uses roughly 0.3–0.7 GB per hour, high definition 1.5–3 GB per hour. On mobile data, watch the quality indicator — and if you are on Wi-Fi that throttles video, switching to mobile data usually fixes it.</p>
 
 <h3>Privacy</h3>
-<p>No account, no analytics, no tracking pixels. Your playlist and last channel stay in this browser's local storage. If advertising is enabled, the ad partner may set its own cookies — see the privacy page for details.</p>
+<p>No account and no analytics of our own. Your playlist and last channel stay in this browser's local storage. Advertising is served by third-party networks (Adsterra, and Google AdSense once approved); those partners may set cookies or read device identifiers. See the privacy page for details.</p>
 <footer>
 Plays only streams that are lawfully available to you. This site hosts no content and is not affiliated with any broadcaster.
-Ads are labelled “Ad” and appear only while a channel is loading or buffering, never during playback. Some links are affiliate links and we may earn a commission at no extra cost to you.
+Ads are labelled “Ad”. Banners from our ad partner sit beside the player; our own offer cards appear only while a channel is loading or buffering, never over the video. Some links are affiliate links and we may earn a commission at no extra cost to you.
 <a href="privacy.html">Privacy</a> · <a href="qr.html">Poster codes</a>
 </footer>
   </div>
@@ -330,14 +341,16 @@ document.querySelectorAll('.tgl').forEach(b => b.onclick = () => {
 /* ============================================================
    ADS
    ============================================================ */
-const AD = { list: [], i: 0, last: 0, shown: false };
+const AD = { list: [], i: 0, last: 0, shown: false, adsterra: null };
 
 async function loadAds(){
   let data;
   try { data = await (await fetch('ads.json', {cache:'no-store'})).json() } catch { return }
   AD.list = Array.isArray(data) ? data : (data.campaigns || []);
   if (!Array.isArray(data) && data.adsense) CFG.adsense = data.adsense;
+  if (!Array.isArray(data) && data.adsterra) AD.adsterra = data.adsterra;
   precacheAds();
+  initAdsterra();
 }
 
 function precacheAds(){
@@ -422,6 +435,55 @@ function mountAdsense(){
   wrap.append(ins);
   mountSlot('bottom', wrap);
   try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
+}
+
+/* ---------- Adsterra ----------
+   Keys come from ads.json -> adsterra. Each banner needs the key from its own
+   "Get code" popup (a 32-character string), not the numeric Ad Unit ID. */
+function adsterraBanner(host, unit, width, height){
+  if (!host || !unit) return;
+  const key = typeof unit === 'string' ? unit : unit.key;
+  if (!key) return;
+  host.hidden = false;
+  const opts = document.createElement('script');
+  opts.textContent = 'window.atOptions=' + JSON.stringify({key:key, format:'iframe', height:height, width:width, params:{}}) + ';';
+  const s = document.createElement('script');
+  s.type = 'text/javascript';
+  s.async = false;
+  s.src = (typeof unit === 'object' && unit.src) || ('https://www.highperformanceformat.com/' + key + '/invoke.js');
+  host.append(opts, s);
+}
+
+function initAdsterra(){
+  const a = AD.adsterra;
+  if (!a) return;
+  const b = a.banners || {};
+
+  // Below the video: 320x50 on phones, 728x90 on wider screens.
+  if ($('adUnder')) {
+    if (innerWidth > 800) adsterraBanner($('adUnder'), b['728x90'], 728, 90);
+    else adsterraBanner($('adUnder'), b['320x50'], 320, 50);
+  }
+
+  // Bottom of the channel sidebar (visible on desktop, and when the drawer is open on mobile).
+  adsterraBanner($('adDrawer'), b['300x250'], 300, 250);
+
+  // A tall unit only when there is room for a third column.
+  if (innerWidth >= 1380) adsterraBanner($('adRail'), b['160x600'], 160, 600);
+
+  // Native banner: needs both the script src and the container id from its snippet.
+  if (a.native && a.native.src) {
+    const host = document.createElement('div');
+    host.className = 'adsterra';
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = a.native.src;
+    s.setAttribute('data-cfasync', 'false');
+    host.append(s);
+    if (a.native.id) { const d = document.createElement('div'); d.id = a.native.id; host.append(d); }
+    if ($('adDrawer') && $('adDrawer').parentNode) $('adDrawer').after(host);
+    else document.body.append(host);
+  }
 }
 
 /* buffering / stall overlay */

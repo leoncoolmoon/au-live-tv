@@ -2,6 +2,17 @@
   "version": 2,
   "adsense": null,
 
+  "adsterra": {
+    "banners": {
+      "320x50": { "key": "", "src": "" },
+      "728x90": { "key": "", "src": "" },
+      "300x250": { "key": "", "src": "" },
+      "160x600": { "key": "", "src": "" }
+    },
+    "native": { "src": "", "id": "" },
+    "smartlink": ""
+  },
+
   "campaigns": [
     {
       "id": "esim-1",
