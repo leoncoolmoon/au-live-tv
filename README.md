@@ -50,7 +50,7 @@ Every `git push` redeploys in about 30 seconds.
 
 ## Advertising
 
-Live ads come from **Adsterra**, configured in `ads.json → adsterra.banners`.
+Live ads come from **Adsterra**, configured in `adsterra-config.js → ADSTERRA.banners`.
 Each entry needs the `key` and the exact script `src` taken from that unit's
 **Get code** popup (not the numeric Ad Unit ID).
 
@@ -61,9 +61,11 @@ Each entry needs the `key` and the exact script `src` taken from that unit's
 | 300x250 | bottom of the channel sidebar (desktop only) |
 | 160x600 | right rail, only when the window is ≥1380 px |
 
-Each banner runs in its own `srcdoc` iframe. Adsterra's snippet sets a global
-`atOptions`, so two units in the same document would overwrite each other.
-Leave a `key` empty to disable that unit. The Native Banner was removed.
+Adsterra's banner tag reads a global `atOptions`, so the slots are written
+inline, in document order, while the page is parsing (see `adsterraInline` in
+`adsterra-config.js`). Do not put these tags in a custom iframe: Adsterra's
+terms do not allow that without their prior written consent. Leave a `key`
+empty to disable that unit. The Native Banner was removed.
 
 The optional in-house card slots (`campaigns`) are currently empty. One card
 looks like this:
@@ -80,7 +82,8 @@ looks like this:
 ```
 
 - `slot`: `stall` = card shown after 6 seconds of not playing, `bottom` =
-  card under the player, `overlay` = the buffering overlay.
+  card under the player, `overlay` = the buffering overlay, `pause` = the card
+  shown when the viewer pauses.
 
 ### Adding display ads later
 

@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5575230312973422"
      crossorigin="anonymous"></script>
+  <script src="adsterra-config.js"></script>
 <style>
 :root{--bg:#f8fafc;--fg:#0f172a;--card:#fff;--line:#e2e8f0;--acc:#0ea5e9;--warn:#f59e0b}
 @media (prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#f1f5f9;--card:#1e293b;--line:#334155}}
@@ -37,6 +38,7 @@ h1 .tgl.on{background:var(--acc);border-color:var(--acc);color:#fff}
 video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:block}
 #ov{position:absolute;inset:0;background:rgba(0,0,0,.62);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none}
 #ov[hidden]{display:none}
+#ov.paused .spin{display:none}
 .spin{width:30px;height:30px;border:3px solid #fff5;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
 #unmute{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:3;border:0;border-radius:999px;
@@ -209,6 +211,7 @@ footer a{color:inherit}
     <div id="chipResize" class="chips-resize" role="separator" aria-orientation="horizontal" aria-label="Resize filter area" title="Drag to resize · double-click to reset"><span></span></div>
     <ul id="list" class="tree"></ul>
     <div id="adDrawer" class="adsterra" hidden></div>
+    <script>(function(){ if (innerWidth > 800) adsterraInline('adDrawer', '300x250', 300, 250); })();</script>
   </aside>
   <div id="scrim"></div>
   <div class="player">
@@ -222,9 +225,11 @@ footer a{color:inherit}
     <div id="now">Starting…</div>
     <div id="err" class="err"></div>
     <div id="adUnder" class="adsterra" hidden></div>
+    <script>(function(){ if (innerWidth > 800) adsterraInline('adUnder', '728x90', 728, 90); else adsterraInline('adUnder', '320x50', 320, 50); })();</script>
     <div id="slotBottom" class="slot" hidden></div>
   </div>
   <aside id="adRail" class="adsterra" hidden></aside>
+  <script>(function(){ if (innerWidth >= 1380) adsterraInline('adRail', '160x600', 160, 600); })();</script>
 </section>
 
 <section id="radio" hidden>
@@ -341,16 +346,14 @@ document.querySelectorAll('.tgl').forEach(b => b.onclick = () => {
 /* ============================================================
    ADS
    ============================================================ */
-const AD = { list: [], i: 0, last: 0, shown: false, adsterra: null };
+const AD = { list: [], i: 0, last: 0, shown: false };
 
 async function loadAds(){
   let data;
   try { data = await (await fetch('ads.json', {cache:'no-store'})).json() } catch { return }
   AD.list = Array.isArray(data) ? data : (data.campaigns || []);
   if (!Array.isArray(data) && data.adsense) CFG.adsense = data.adsense;
-  if (!Array.isArray(data) && data.adsterra) AD.adsterra = data.adsterra;
   precacheAds();
-  initAdsterra();
 }
 
 function precacheAds(){
@@ -437,57 +440,12 @@ function mountAdsense(){
   try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
 }
 
-/* ---------- Adsterra ----------
-   Keys come from ads.json -> adsterra. Each banner needs the key from its own
-   "Get code" popup (a 32-character string), not the numeric Ad Unit ID. */
-function adsterraBanner(host, unit, width, height){
-  if (!host || !unit) return;
-  const key = typeof unit === 'string' ? unit : unit.key;
-  if (!key) return;
-  const src = (typeof unit === 'object' && unit.src) || ('https://www.highperformanceformat.com/' + key + '/invoke.js');
-  // Adsterra reads a GLOBAL atOptions in every banner snippet, so two units on one
-  // page would overwrite each other. Run each unit in its own srcdoc iframe:
-  // isolated window, own atOptions, no document.write, safe to insert after load.
-  const opts = JSON.stringify({key:key, format:'iframe', height:height, width:width, params:{}});
-  const f = document.createElement('iframe');
-  f.width = width; f.height = height;
-  f.style.cssText = 'border:0;display:block;max-width:100%';
-  f.setAttribute('scrolling', 'no');
-  f.setAttribute('title', 'Advertisement');
-  f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body>'
-    + '<script>atOptions=' + opts + ';<' + '/script>'
-    + '<script data-cfasync="false" src="' + src + '"><' + '/script></body></html>';
-  host.append(f);
-  host.hidden = false;
-}
-
-function initAdsterra(){
-  const a = AD.adsterra;
-  if (!a) return;
-  const b = a.banners || {};
-  const wide = innerWidth > 800;
-
-  // Below the video: 320x50 on phones, 728x90 on wider screens.
-  if ($('adUnder')) {
-    if (wide) adsterraBanner($('adUnder'), b['728x90'], 728, 90);
-    else adsterraBanner($('adUnder'), b['320x50'], 320, 50);
-  }
-
-  // Phones get the one banner only — the drawer must stay usable for channel picking.
-  if (!wide) return;
-
-  // Bottom of the channel sidebar.
-  adsterraBanner($('adDrawer'), b['300x250'], 300, 250);
-
-  // A tall unit only when there is room for a third column.
-  if (innerWidth >= 1380) adsterraBanner($('adRail'), b['160x600'], 160, 600);
-}
-
 /* buffering / stall overlay */
 let ovT = 0, ovOn = false, stallT = 0;
 
 function busy(now){
   clearTimeout(ovT);
+  $('ov').classList.remove('paused');
   if (now) { ovOn = true; $('ov').hidden = false; }
   if (!stallT) stallT = setTimeout(showStall, 6000);
   ovT = setTimeout(() => {
@@ -522,8 +480,19 @@ function showStall(){
 
 function idle(){
   clearTimeout(ovT); clearTimeout(stallT); stallT = 0;
-  ovOn = false; $('ov').hidden = true; $('adbox').replaceChildren();
+  ovOn = false; $('ov').hidden = true; $('ov').classList.remove('paused'); $('adbox').replaceChildren();
 }
+
+/* paused by the viewer: card only if a "pause" campaign exists in ads.json */
+function showPauseAd(){
+  const a = bySlot('pause')[0];
+  if (!a || !cur) return;
+  ovOn = true;
+  $('ov').hidden = false;
+  $('ov').classList.add('paused');
+  $('adbox').replaceChildren(adCard(a));
+}
+let pauseT = 0;
 
 /* ============================================================
    PLAYLIST PARSING / LOADING
@@ -685,7 +654,15 @@ $('unmute').onclick = () => {
 v.addEventListener('volumechange', () => { if (!v.muted) $('unmute').hidden = true });
 v.addEventListener('playing', () => { idle(); $('bigplay').hidden = true; showSound() });
 ['waiting','stalled'].forEach(e => v.addEventListener(e, () => { if (!v.paused || v.readyState < 3) busy(false) }));
-['pause','ended','error','emptied'].forEach(e => v.addEventListener(e, idle));
+['ended','error','emptied'].forEach(e => v.addEventListener(e, idle));
+v.addEventListener('pause', () => {
+  clearTimeout(pauseT);
+  pauseT = setTimeout(() => {
+    if (!v.paused || !cur || v.ended || $('tv').hidden) return;
+    clearTimeout(ovT); clearTimeout(stallT); stallT = 0;
+    if (bySlot('pause').length) showPauseAd(); else idle();
+  }, 350);
+});
 
 /* ============================================================
    CHANNEL LIST UI
