@@ -70,6 +70,8 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:bl
 @media (min-width:1380px){
   #adRail{display:flex;width:160px;flex:none;align-items:flex-start;padding-top:4px}
 }
+@media (max-width:560px){ #adRadio{zoom:.72} }
+@media (max-width:400px){ #adRadio{zoom:.62} }
 
 /* ---------- chrome ---------- */
 #now,#rnow{margin:.5rem 0 .2rem;font-weight:600;font-size:.95rem}
@@ -210,8 +212,7 @@ footer a{color:inherit}
     <div id="chips" class="chips"></div>
     <div id="chipResize" class="chips-resize" role="separator" aria-orientation="horizontal" aria-label="Resize filter area" title="Drag to resize · double-click to reset"><span></span></div>
     <ul id="list" class="tree"></ul>
-    <div id="adDrawer" class="adsterra" hidden></div>
-    <script>(function(){ if (innerWidth > 800) adsterraInline('adDrawer', '300x250', 300, 250); })();</script>
+    <div id="adDrawer" class="adsterra" hidden><script>(function(){ if (innerWidth > 800) adsterraInline('adDrawer', '300x250', 300, 250); })();</script></div>
   </aside>
   <div id="scrim"></div>
   <div class="player">
@@ -224,12 +225,10 @@ footer a{color:inherit}
     </div>
     <div id="now">Starting…</div>
     <div id="err" class="err"></div>
-    <div id="adUnder" class="adsterra" hidden></div>
-    <script>(function(){ if (innerWidth > 800) adsterraInline('adUnder', '728x90', 728, 90); else adsterraInline('adUnder', '320x50', 320, 50); })();</script>
+    <div id="adUnder" class="adsterra" hidden><script>(function(){ if (innerWidth > 800) adsterraInline('adUnder', '728x90', 728, 90); else adsterraInline('adUnder', '320x50', 320, 50); })();</script></div>
     <div id="slotBottom" class="slot" hidden></div>
   </div>
-  <aside id="adRail" class="adsterra" hidden></aside>
-  <script>(function(){ if (innerWidth >= 1380) adsterraInline('adRail', '160x600', 160, 600); })();</script>
+  <aside id="adRail" class="adsterra" hidden><script>(function(){ if (innerWidth >= 1380) adsterraInline('adRail', '160x600', 160, 600); })();</script></aside>
 </section>
 
 <section id="radio" hidden>
@@ -238,8 +237,7 @@ footer a{color:inherit}
   <div id="rerr" class="err"></div>
   <ul id="rlist" class="grid"></ul>
   <p style="font-size:.85rem;opacity:.8">Radio streams directly from each station's own server. Please support them.</p>
-  <div id="adRadio" class="adsterra" hidden></div>
-  <script>adsterraInline('adRadio','radio');</script>
+  <div id="adRadio" class="adsterra" hidden><script>adsterraInline('adRadio','radio');</script></div>
 </section>
 
 <dialog id="helpDlg" aria-label="Help">

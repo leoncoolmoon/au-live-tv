@@ -32,10 +32,10 @@ window.ADSTERRA = {
        (do not reuse the sidebar 300x250 code), then paste its key/src here and
        set width/height to the size you picked. Empty key = hidden. */
     'radio': {
-      key: '',
-      src: '',
-      width: 300,
-      height: 250
+      key: '0443a266cddaadd6e5cad549fdf482c4',
+      src: 'https://bancadeltempoidea.org/22/0443a266cddaadd6e5cad549fdf482c4',
+      width: 468,
+      height: 60
     }
   }
 };
