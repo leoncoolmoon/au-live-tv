@@ -838,7 +838,11 @@ function render(){
 
       ci.onclick = e => {
         if (e.target.closest('button')) return;
-        if (managing) toggleSel('c:' + c.url); else play(c, ci);
+        if (managing) { toggleSel('c:' + c.url); return; }
+        // Switching channel is a real navigation: reload the page so every ad
+        // unit loads fresh as a normal new page view (not a timed ad refresh).
+        if (cur && keyOf(cur) !== keyOf(c)) { location.assign('?c=' + encodeURIComponent(keyOf(c))); return; }
+        play(c, ci);
       };
       ul.append(ci);
     });
